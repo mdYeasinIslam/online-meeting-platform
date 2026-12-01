@@ -236,6 +236,7 @@ export default function PreJoinCopy({
               autoPlay
               playsInline
               muted
+              style={{ transform: "scaleX(-1)", scale: "1" }}
               className={`h-full w-full object-cover transition-opacity duration-200 ${
                 camera && !deviceError ? "opacity-100" : "opacity-0"
               }`}

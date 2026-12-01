@@ -2098,3 +2098,76 @@ The current real frontend development configuration was checked read-only: its A
 points to `localhost:5000/api` and the local-model opt-out is not set. Real environment
 files were preserved. The private-model status unit case skips on public/source-only
 checkouts that lack the ignored private artifact; it executed here with zero skips.
+
+## Phase 6.3 — Participant physical left/right presentation (2026-12-01)
+
+The clarified requirement is mirror-style presentation: a participant's physical
+left hand/body movement appears on the displayed left, for local **and remote**
+cameras. Reversed text is acceptable. This supersedes the earlier readable-text/
+unmirrored-preview policy and the Phase 6.2 orientation claim above.
+
+**Confirmed cause:** the active meeting route exports
+`src/app/meeting/[roomId]/updated/MeetingPageCopy.tsx`, which renders
+`MeetingRoomCopy` → `ConnectedMeetingCopy` → `ParticipantGridCopy` →
+`ParticipantTileCopy`. The local `VideoTrack` explicitly used `transform: none;
+scale: 1`; remote tiles had no mirror; `PreJoinCopy`'s flip had been removed.
+Those settings preserve the raw facing-camera image, putting physical left on
+displayed right. Installed LiveKit rendering/hooks and imported global CSS did
+not add another flip; computed browser styles confirmed no ancestor flips.
+
+**Minimal runtime changes:** `ParticipantTileCopy.tsx` now applies exactly one
+`transform: scaleX(-1); scale: 1` to camera-source videos, independent of local/
+remote identity. Non-camera sources receive no mirror style, protecting screen
+shares. `PreJoinCopy.tsx` uses the same presentation transform. Participant names,
+controls and containers are not flipped. No capture, outgoing track or recognition
+code was changed; no dependency or UI control was added.
+
+**Actual browser evidence:** new `e2e/meeting-orientation.spec.ts` and dedicated
+`playwright.orientation.config.ts` use two actual LiveKit browser participants,
+the existing isolated temporary test API/database, and a synthetic person facing
+the camera. Physical RIGHT is blue at raw-image left; physical LEFT is red at
+raw-image right, with an identifiable raised left hand. Browser-composited pixels
+are checked against both raw and reflected references, accounting for object-cover.
+The ordinary camera source pixels are checked separately through `drawImage(video)`.
+The opt-in test is skipped by generic browser configurations.
+
+- Before: five checks reproduced physical left on displayed right in pre-join,
+  both local tiles and remote reception in both directions. Raw-reference pixel
+  error was 0.64–8.52/255; mirrored-reference error was 131.63–137.78/255.
+- After: **23/23 stage checks passed** in one browser test (1.4 minutes). Physical
+  left/red/raised hand appeared on displayed left, physical right/blue on right.
+  Mirrored-reference error was 0.54–9.87/255 versus 122.00–138.05 against raw.
+  Checked pre-join, local/remote in both directions, camera off/on, responsive grids
+  at 390/780/1440 pixels on sender/receiver, participant-container Fullscreen API,
+  real MediaPipe/model startup with Sign Language Mode active, refresh and explicit
+  leave/rejoin. All video elements had one reflection matrix, unit individual scale,
+  and untransformed ancestors. Original source pixels stayed blue-left/red-right
+  even on the receiving participant: outgoing media was not mirrored.
+- Before/after screenshots and computed styles are retained locally under
+  `/tmp/phase63-mirrored/{before,after}/`; each contains `observations.json`.
+  Local, remote and rejoined screenshots were visually inspected.
+
+The existing `e2e/meeting-phrase.spec.ts` assertions were updated to the new visual
+policy while retaining its original **unmirrored detector-input** assertions and
+camera cancellation/history/caption checks. Relevant node regressions passed
+**35/35**, including recorded-dataset preprocessing/prediction parity, borrowed
+camera ownership, lifecycle, captions and local-development privacy. TypeScript
+and targeted ESLint passed. The existing guest browser regression also passed
+(1.2 minutes): original detector input orientation, camera cancellation, actual
+captions, both restored message histories, refresh/rejoin without renewed approval,
+and a same-name independent guest still requiring approval. The production build
+passed with exit 0. All test services were stopped after verification.
+The first baseline browser attempt failed before meeting join because the LiveKit
+service reported unavailable; the subsequent baseline run passed without app changes.
+
+Integrity checks confirm **262 protected recognition/research/public/model/dataset
+files unchanged** by SHA-256, including preprocessing, handedness, geometry/DTW,
+thresholds, static/phrase models and private training artifacts. Authentication,
+backend, admission, both message channels, model loading and camera/sign lifecycle
+source were not changed. No training, push or deployment was performed.
+
+Limitations: this was synthetic browser verification, not a physical webcam test.
+The active UI implements the responsive grid, with no separate speaker-layout or
+screen-share renderer/control. Fullscreen was tested through the browser's API on
+the existing participant tile; no new layout or screen-sharing UI was introduced.
+Camera-source scoping leaves screen-sharing content outside the reflection rule.

@@ -134,12 +134,12 @@ test('guest session rejoin restores both histories; camera cancellation and asym
    (window as unknown as {checkOrientation:boolean}).checkOrientation=true;
   });
   await a.page.getByRole('button',{name:'Create meeting',exact:true}).click();await expect(a.page.getByRole('heading',{name:'Ready to join?',exact:true})).toBeVisible();const invite=a.page.url();
-  const preview=a.page.locator('video').first();await expect.poll(()=>preview.evaluate(v=>(v as HTMLVideoElement).videoWidth)).toBeGreaterThan(0);expect(await preview.evaluate(v=>getComputedStyle(v).scale)).not.toBe('-1 1');await preview.screenshot({path:'/tmp/phase62-prejoin-reference.png'});
+  const preview=a.page.locator('video').first();await expect.poll(()=>preview.evaluate(v=>(v as HTMLVideoElement).videoWidth)).toBeGreaterThan(0);expect(await preview.evaluate(v=>getComputedStyle(v).transform)).toBe('matrix(-1, 0, 0, 1, 0, 0)');await preview.screenshot({path:'/tmp/phase62-prejoin-reference.png'});
   await g.route('**/conversation*',async route=>{if(route.request().method()==='GET'&&!historyWaiting){const response=await route.fetch();historyWaiting=true;await new Promise<void>(resolve=>{releaseHistory=resolve;});await route.fulfill({response});}else await route.continue();});
   await join(a.page);await g.goto(invite);await g.getByRole('button',{name:'No, continue as guest',exact:true}).click();await g.getByLabel('Display name',{exact:true}).fill('Guest History');await g.getByRole('button',{name:'Request to join',exact:true}).click();
   await a.page.getByRole('button',{name:'Accept',exact:true}).click();await expect(g.getByRole('button',{name:'Turn camera off',exact:true})).toBeEnabled({timeout:45000});
   const local=a.page.locator('article[data-local="true"] video');const remote=g.locator('article[data-local="false"] video');
-  for(const video of [local,remote]){await expect.poll(()=>video.evaluate(v=>(v as HTMLVideoElement).videoWidth)).toBeGreaterThan(0);expect(await video.evaluate(v=>getComputedStyle(v).transform)).toBe('none');}
+  for(const video of [local,remote]){await expect.poll(()=>video.evaluate(v=>(v as HTMLVideoElement).videoWidth)).toBeGreaterThan(0);expect(await video.evaluate(v=>getComputedStyle(v).transform)).toBe('matrix(-1, 0, 0, 1, 0, 0)');}
   await local.screenshot({path:'/tmp/phase62-local-reference.png'});await remote.screenshot({path:'/tmp/phase62-remote-reference.png'});
   // Disable during model loading. Its eventual completion must not start tracking.
   await a.page.route('**/api/local-recognition-model?version=*',async route=>{modelWaiting=true;await new Promise<void>(resolve=>{releaseModel=resolve;});await route.continue();});
@@ -161,6 +161,6 @@ test('guest session rejoin restores both histories; camera cancellation and asym
   await again.reload();await join(again);await openSign(again);await expect(again.locator('[data-caption-id]')).toHaveCount(1);await again.getByRole('tab',{name:'Message',exact:true}).click();await expect(again.locator('[data-message-id]')).toHaveCount(1);await expect(again.getByText('Guest durable message',{exact:true})).toBeVisible();await openSign(again);
   await replay(a.page,await fixture(4));await expect(again.locator('[data-caption-id]')).toHaveCount(2);await expect(a.page.getByRole('button',{name:'Accept',exact:true})).toHaveCount(0);
   second=await browser.newContext({permissions:['camera','microphone']});const other=await second.newPage();await other.goto(invite);await other.getByRole('button',{name:'No, continue as guest',exact:true}).click();await other.getByLabel('Display name',{exact:true}).fill('Guest History');await other.getByRole('button',{name:'Request to join',exact:true}).click();await expect(other.getByRole('heading',{name:'Waiting for the host',exact:true})).toBeVisible();await expect(a.page.getByRole('button',{name:'Accept',exact:true})).toBeVisible();
-  console.info('Guest new-tab/refresh rejoin without approval; both histories restored without duplicates; same-name separate guest waits; local/remote/detector red-left blue-right. Synthetic visual reference, not physical webcam.');
+  console.info('Guest new-tab/refresh rejoin without approval; both histories restored without duplicates; same-name separate guest waits; local/remote mirrored blue-left red-right; detector unchanged red-left blue-right. Synthetic visual reference, not physical webcam.');
  }finally{releaseHistory?.();releaseModel?.();await a.page.unrouteAll({behavior:'ignoreErrors'});await second?.close();await guest.close();await a.context.close();}
 });
