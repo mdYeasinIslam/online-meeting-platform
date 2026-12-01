@@ -130,6 +130,7 @@ export class BrowserSignSession {
       if (active()) { this.stop(); this.status({ phase: stage === "detector" ? "detector-error" : "inference-error" }); }
     }
   }
+  async whenStopped() { await this.queue; await this.inFlight; }
   dispose(): Promise<void> {
     this.disposal ??= this.release();
     return this.disposal;

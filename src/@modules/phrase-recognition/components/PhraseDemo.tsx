@@ -8,12 +8,17 @@ import {
   type PhrasePrediction,
 } from "../engine";
 import { PHRASE, PhraseBuffer, preprocessPhrase } from "../preprocess";
+import ExperimentalPhraseDemo from "./ExperimentalPhraseDemo";
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : "An unexpected error occurred.";
 const button =
   "rounded-lg bg-emerald-700 px-4 py-2 font-medium hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-40";
 export default function PhraseDemo() {
+  const [mode, setMode] = useState("original");
+  return <><div className="container mx-auto max-w-6xl px-4 pt-5"><label>Model mode <select aria-label="Phrase model mode" className="ml-3 rounded bg-slate-800 p-2" value={mode} onChange={e => setMode(e.target.value)}><option value="original">Original five-class model</option><option value="experimental">Private experimental model</option></select></label></div>{mode === "original" ? <LegacyPhraseDemo /> : <ExperimentalPhraseDemo />}</>;
+}
+function LegacyPhraseDemo() {
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const fileUrl = useRef<string | null>(null);

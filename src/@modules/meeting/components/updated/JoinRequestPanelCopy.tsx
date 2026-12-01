@@ -65,11 +65,11 @@ export default function JoinRequestPanelCopy({ roomId }: { roomId: string }) {
   if (!requests.length && !error) return null;
   return (
     <section
-      aria-label=" Waiting room"
+      aria-label="Waiting room"
       className="mb-3 rounded-2xl border border-white/10 bg-slate-900/90 p-4"
     >
       <div className="flex items-center justify-between">
-        <h2 className="font-semibold">Waiting room</h2>
+        <h2 className="font-semibold">Waiting to join</h2>
         <span className="rounded-full bg-blue-500/15 px-2 py-1 text-xs text-blue-200">
           {requests.length} waiting
         </span>
@@ -84,21 +84,21 @@ export default function JoinRequestPanelCopy({ roomId }: { roomId: string }) {
           New join requests will appear here.
         </p>
       )}
-      <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+      <ul className="mt-3 grid gap-2">
         {requests.map((request) => (
           <li
             key={request.id}
             className="flex items-center justify-between gap-3 rounded-xl bg-white/5 p-3"
           >
             <div className="min-w-0">
-              <p className="truncate font-medium">{request.displayName}</p>
+              <p className="truncate font-medium uppercase">{request.displayName}</p>
               <p className="text-xs text-slate-400">
                 {request.participantType === "guest"
                   ? "Guest"
                   : "Authenticated"}
               </p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex justify-end gap-2">
               <button
                 className="rounded-lg bg-emerald-600 px-3 py-2 text-sm cursor-pointer"
                 onClick={() => void decide(request.id, "accept")}

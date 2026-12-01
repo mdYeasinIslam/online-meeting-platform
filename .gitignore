@@ -53,6 +53,7 @@ next-env.d.ts
 /playwright-report/
 
 # Private research samples and generated artifacts (keep source manifests/docs).
+/dataset/phrase-training/
 /dataset/raw/*
 /dataset/exports/*
 /dataset/splits/*

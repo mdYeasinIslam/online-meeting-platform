@@ -123,7 +123,7 @@ export class LiveKitChatTransportCopy {
     };
   }
 
-  async publish(text: string) {
+  async publish(text: string, saved?: { id: string; timestamp: number }) {
     if (this.disposed || this.room.state !== ConnectionState.Connected) {
       throw new Error("Reconnect to the meeting before sending a message.");
     }
@@ -136,7 +136,7 @@ export class LiveKitChatTransportCopy {
     if (!sender.identity || !this.allow(sender.identity)) {
       throw new Error("Please wait a few seconds before sending another message.");
     }
-    const packet: Packet = { version: 1, type: "chat", id: crypto.randomUUID(), text: normalized, timestamp: Date.now() };
+    const packet: Packet = { version: 1, type: "chat", id: saved?.id ?? crypto.randomUUID(), text: normalized, timestamp: saved?.timestamp ?? Date.now() };
     const bytes = encoder.encode(JSON.stringify(packet));
     if (bytes.byteLength > MAX_PACKET_BYTES) throw new Error("Message is too large to send.");
     this.sending = true;

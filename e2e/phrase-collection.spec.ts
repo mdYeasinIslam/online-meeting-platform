@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import { localMediaPipeAssets } from "./helpers/mediapipe-assets";
+test.beforeEach(async ({ page }) => localMediaPipeAssets(page));
 import { encodePhraseBundle } from "../src/@modules/research/phrase-training/dataset";
 import { trainingSample } from "../tests/helpers/phrase-training-fixture.mjs";
 async function openCollection(page: Page) {

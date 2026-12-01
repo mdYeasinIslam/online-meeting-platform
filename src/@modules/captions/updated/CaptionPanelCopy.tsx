@@ -19,9 +19,9 @@ export default function CaptionPanelCopy({ captions, localParticipantId }: { cap
     setSeenId(lastId);
   }
   return <section className="mt-4 border-t border-white/10 pt-3" aria-label="Shared sign and speech captions">
-    <details>
+    <details open>
     <summary className="cursor-pointer text-sm font-medium text-slate-200">Shared captions ({captions.length})</summary>
-    <p className="my-2 text-xs text-slate-400">Confirmed captions from participants. Earlier captions are not sent to late joiners.</p>
+    <p className="my-2 text-xs text-slate-400">Confirmed captions are restored for approved participants while this meeting is active.</p>
     <ol ref={scrollRef} onScroll={() => {
       const list = scrollRef.current;
       if (list) { setFollowing(list.scrollHeight - list.scrollTop - list.clientHeight <= CAPTION_CONFIG.scrollThresholdPx); setSeenId(lastId); }

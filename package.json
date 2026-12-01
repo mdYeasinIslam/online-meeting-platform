@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "node scripts/dev.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -13,7 +13,14 @@
     "diagnose:static": "node --experimental-strip-types scripts/static-diagnostics.mts",
     "temporal": "node --experimental-strip-types research/temporal/cli.mts",
     "test:temporal": "node --experimental-strip-types --test research/temporal/tests/*.test.mjs",
-    "dataset": "node --experimental-strip-types scripts/dataset.mts"
+    "dataset": "node --experimental-strip-types scripts/dataset.mts",
+    "phrase:audit": "node --experimental-strip-types scripts/phrase-audit.mts",
+    "phrase:train": "node --experimental-strip-types research/phrase/cli.mts",
+    "test:phrase-pipeline": "node --experimental-strip-types --test tests/phrase-pipeline.test.mjs tests/phrase-audit.test.mjs tests/phrase-training.test.mjs tests/phrase.test.mjs",
+    "phrase:experiment": "node --experimental-strip-types research/phrase-experimental/experiment.mts",
+    "test:phrase-experimental": "node --experimental-strip-types --test tests/phrase-experimental.test.mjs tests/phrase-camera.test.mjs tests/phrase.test.mjs",
+    "dev:meeting-phrases": "PHRASE_LOCAL_MODEL_LOADING=1 node scripts/dev.mjs --hostname localhost --port 3000",
+    "test:meeting-phrases": "playwright test --config playwright.meeting-phrase.config.ts"
   },
   "dependencies": {
     "@livekit/components-react": "2.9.24",

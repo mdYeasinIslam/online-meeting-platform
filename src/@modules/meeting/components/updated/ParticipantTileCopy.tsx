@@ -20,7 +20,7 @@ export default function ParticipantTileCopy({ trackRef, hostUserId }: { trackRef
       className="group relative h-full aspect-auto min-h-36 overflow-hidden rounded-2xl border border-white/10 bg-[#20232b] shadow-lg transition-[border-color,transform] duration-200 hover:border-white/25"
     >
       {videoAvailable && isTrackReference(trackRef) ? (
-        <VideoTrack trackRef={trackRef} className="absolute inset-0 h-full w-full object-cover" />
+        <VideoTrack trackRef={trackRef} style={participant.isLocal ? { transform: "none", scale: "1" } : undefined} className="absolute inset-0 h-full w-full object-cover" />
       ) : (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#20232b]">
           <span className="flex h-16 w-16 items-center justify-center rounded-full bg-slate-600 text-2xl font-semibold text-white">

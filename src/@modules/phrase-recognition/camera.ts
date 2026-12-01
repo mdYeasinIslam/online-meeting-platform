@@ -1,5 +1,5 @@
 import type { Results } from "@mediapipe/hands";
-import { HandTrackingSession, type TrackingDependencies, type VideoSource } from "../research/hand-tracker.ts";
+import { HandTrackingSession, type TrackingTiming, type BorrowedVideoSource, type TrackingDependencies, type VideoSource } from "../research/hand-tracker.ts";
 import { phraseFrame, type PhraseFrame } from "./preprocess.ts";
 
 export interface TrackingDiagnostics {
@@ -27,7 +27,7 @@ export function trackingDiagnostics(results: Results, frame: PhraseFrame, fps: n
 }
 /** Reuse research capture; bypass its collision filtering to preserve training slots. */
 export class PhraseCamera extends HandTrackingSession {
-  constructor(video: HTMLVideoElement, frame: (frame: PhraseFrame, capturedAt: number, diagnostics: TrackingDiagnostics, results: Results, mediaTimeMs?: number) => void, failure: (message: string) => void, dependencies?: TrackingDependencies, source?: VideoSource) {
+  constructor(video: HTMLVideoElement, frame: (frame: PhraseFrame, capturedAt: number, diagnostics: TrackingDiagnostics, results: Results, mediaTimeMs?: number) => void, failure: (message: string) => void, dependencies?: TrackingDependencies, source?: VideoSource, borrowed?: BorrowedVideoSource, timing?: (value: TrackingTiming) => void) {
     let first = 0, count = 0;
     super(video, (results, timestamp, mediaTimeMs) => {
       if (!count) first = timestamp;
@@ -35,6 +35,6 @@ export class PhraseCamera extends HandTrackingSession {
       const captured = phraseFrame(results, timestamp);
       const fps = count > 1 && timestamp > first ? (count - 1) * 1000 / (timestamp - first) : 0;
       frame(captured, timestamp, trackingDiagnostics(results, captured, fps), results, mediaTimeMs);
-    }, failure, dependencies, source);
+    }, failure, dependencies, source, borrowed, timing);
   }
 }

@@ -33,11 +33,18 @@ export default function ParticipantGridCopy({
       className="flex min-h-0 flex-1 flex-col"
       aria-label="Meeting participants"
     >
-      <div className="mb-2 flex shrink-0 items-center justify-between px-1 text-xs text-slate-300">
+      <div className="absolute top-2 md:top-5  right-2 sm:right-10 flex gap-1 sm:gap-2 shrink-0 items-center justify-between px-1 text-xs text-slate-300">
         <p role="status">
           {tracks.length} {tracks.length === 1 ? "participant" : "participants"}
         </p>
-        {tracks.length > 0 && <p>Live meeting</p>}
+        <div className="h-3 md:h-4 w-[0.2px] bg-gray-300" />
+        <span>
+          {tracks.length > 0 && (
+            <p>
+              Live <span className="max-sm:hidden">meeting</span>
+            </p>
+          )}
+        </span>
       </div>
       <div
         aria-label="Participant video area"

@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Local participant templates must never enter production deployment traces.
+  outputFileTracingExcludes: { "/*": ["./dataset/**/*", "**/dataset/**/*", "**/*.private.json"] },
   images: {
     remotePatterns: [
       {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ReactNode, type FormEvent } from "react";
 import { MessageCircle, Send, X } from "lucide-react";
 import type { ChatMessageCopy } from "@/src/@modules/captions/updated/LiveKitChatTransportCopy";
 import CaptionPanelCopy from "@/src/@modules/captions/updated/CaptionPanelCopy";
@@ -32,6 +32,8 @@ export default function MeetingSidebarCopy({
   activeTab,
   onTabChange,
   connected,
+  phraseControls,
+  historyError, onRetryHistory, hasEarlier, onLoadEarlier,
 }: {
   messages: readonly ChatMessageCopy[];
   captions: readonly CaptionItem[];
@@ -46,14 +48,15 @@ export default function MeetingSidebarCopy({
   activeTab: Tab;
   onTabChange: (tab: Tab) => void;
   connected: boolean;
+  phraseControls?: ReactNode;
+  historyError?: string; onRetryHistory?: () => void; hasEarlier?: boolean; onLoadEarlier?: () => void;
 }) {
   const [text, setText] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   const followLatest = useRef(true);
-  const chronological = useMemo(
-    () => [...messages].sort((a, b) => a.timestamp - b.timestamp),
-    [messages],
-  );
+  // The shared feed already applies canonical server sequence ordering. Do not
+  // reorder by wall-clock timestamps, which can differ across API processes.
+  const chronological = messages;
   const lastMessage = chronological.at(-1)?.id;
 
   useEffect(() => {
@@ -148,6 +151,8 @@ export default function MeetingSidebarCopy({
             Sign Message
           </button>
         </div>
+        {historyError && <p role="status" className="px-4 py-2 text-xs text-amber-200">{historyError} <button className="underline" onClick={onRetryHistory}>Retry history</button></p>}
+        {hasEarlier && <button className="px-4 py-2 text-xs underline" onClick={onLoadEarlier}>Load earlier conversation</button>}
         {activeTab === "message" ? (
           <>
             <div
@@ -176,6 +181,7 @@ export default function MeetingSidebarCopy({
                 return (
                   <article
                     key={`${message.participantId}:${message.id}`}
+                    data-message-id={`${message.participantId}:${message.id}`}
                     className={`max-w-[90%] rounded-2xl px-3 py-2 ${own ? "ml-auto bg-(--color-primary-800)/50" : "mr-auto bg-[#292c34]"}`}
                   >
                     <div className="mb-1 flex items-center gap-2 text-xs text-blue-100/80">
@@ -194,10 +200,7 @@ export default function MeetingSidebarCopy({
                   </article>
                 );
               })}
-              <CaptionPanelCopy
-                captions={captions}
-                localParticipantId={localParticipantId}
-              />
+
             </div>
             <form
               onSubmit={(event) => void submit(event)}
@@ -234,7 +237,10 @@ export default function MeetingSidebarCopy({
             </form>
           </>
         ) : (
-          <SignCaptionComposerCopy composer={composer} connected={connected} />
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+            <CaptionPanelCopy captions={captions} localParticipantId={localParticipantId} />
+            {phraseControls ?? <SignCaptionComposerCopy composer={composer} connected={connected} />}
+          </div>
         )}
       </aside>
     </>

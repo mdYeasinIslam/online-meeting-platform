@@ -1,6 +1,6 @@
 # Lets-Talk — client
 
-Next.js UI, browser-side Bangla sign recognition, and communication with the separate Express API. No application API routes, database models, sessions, OAuth callbacks, Server Actions, or LiveKit secrets live in this client. Supabase is no longer used.
+Next.js UI, browser-side Bangla sign recognition, and communication with the separate Express API. Express owns application APIs, database models, sessions, OAuth callbacks and LiveKit secrets. Next has guarded local-only recognition artifact/vendor routes. Supabase is no longer used.
 
 ## Local setup
 
@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-The client uses `http://localhost:5000/api` by default. Start the server from `../online-meeting-platform-server` as described in its README. The browser app runs at `http://localhost:3000`. Use **localhost consistently**, rather than mixing localhost and 127.0.0.1, for cookies and exact CORS origins.
+For local testing, set `NEXT_PUBLIC_API_BASE_URL=http://localhost:5000/api` in your existing `.env.local`; the current code fallback is a hosted API, so do not rely on it for local persistence tests. Start the server from `../online-meeting-platform-server` as described in its README. The browser app runs at `http://localhost:3000`. Use **localhost consistently**, rather than mixing localhost and 127.0.0.1, for cookies and exact CORS origins.
 
 The only client application setting is:
 
@@ -25,11 +25,11 @@ Add it to your existing `.env.local` if needed. `.env.example` contains placehol
 
 - `/auth`: registration, email/password login, and optional Google sign-in through Express.
 - `/dashboard`: authenticated meeting creation and paginated hosted-meeting list.
-- `/meeting/[roomId]`: authenticated meeting lookup, explicit pre-join choices, LiveKit audio/video for up to seven users, live participant tiles, persisted host badges, mute/camera controls, invite copy, and clean leave/rejoin.
+- `/meeting/[roomId]`: public invite metadata, host-approved authenticated/guest admission, explicit pre-join choices and LiveKit audio/video with the persisted meeting capacity (currently default 20), live participant tiles, persisted host badges, mute/camera controls, invite copy, and clean leave/rejoin.
 - `/sign-demo`: independent opt-in webcam demo for the existing static alphabet classifier.
 - Safe invitation return paths survive switching between login/register and server-managed Google OAuth.
 - Shared API client sends cookies and fetches a session CSRF token before mutations. Session credentials are never kept in localStorage.
-- Caption feed supports sign/speech entries, deduplicates retained IDs, and bounds history to 200 by default. Caption timestamps are Unix epoch milliseconds.
+- The active meeting restores separate typed-message/sign-caption histories from Express/MongoDB, deduplicates canonical events, and bounds the browser conversation view to 500 events. The independent legacy caption feed retains its 200-entry bound. Caption timestamps are Unix epoch milliseconds.
 
 Route guards provide navigation only. The Express API separately authenticates and authorizes sensitive operations.
 
@@ -57,7 +57,7 @@ Use HTTPS or localhost for browser camera/microphone access. For tests on anothe
 
 Day-3 connects the existing sign engine to the same local camera. Enable **Start sign recognition**, hold a supported static alphabet steady, inspect the local recognized draft, then use **Send caption** to share it. Backspace removes a whole token; Clear edits locally. Recognition is opt-in. Camera off pauses it; camera/connection recovery resumes it while enabled. Stop does not turn off the meeting camera.
 
-Confirmed captions use versioned, validated LiveKit reliable data. Attribution comes from the authenticated sender, with bounded history, deduplication and rate limits. Captions are ephemeral: late joiners start empty, refresh clears local history, and nothing is stored in MongoDB. No speech recognition or continuous word/sentence model is implemented. The baseline weight loader now strictly assigns the preserved Keras weights rather than ignoring their name-prefix mismatch.
+Confirmed captions use versioned, validated LiveKit reliable data. Attribution comes from the authenticated sender, with bounded history, deduplication and rate limits. The active meeting persists accepted text through Express before publishing its LiveKit notification, and approved participants can restore active-meeting history. Speech recognition and unrestricted sign translation are not implemented. The baseline weight loader now strictly assigns the preserved Keras weights rather than ignoring their name-prefix mismatch.
 
 See [Day-3 research notes](docs/DAY-3-RESEARCH.md) for actual model details, protocol limits, privacy, stabilization and future temporal integration. See [Day-3 delivery report](docs/DAY-3-DELIVERY.md) for verification and the manual two-browser test.
 
@@ -126,3 +126,42 @@ npm run build
 ```
 
 `DAY4_CAMERA=1` enables Chrome's synthetic camera for actual MediaPipe collection tests without requiring LiveKit. Synthetic test fixtures are not real signs or research observations. Test groups use separate temporary database/server fixtures to respect the existing authentication rate limit.
+
+
+## Phase 6.2 local meeting workflow
+
+Start the existing Express backend normally, then use **`npm run dev`** here and open
+`http://localhost:3000/dashboard`. Normal development startup now enables the private,
+localhost-bound six-phrase mode. Click the existing hand button and wait for Listening;
+no JSON file selection is required. Receivers do not load the model. The private model
+must already exist at `dataset/exports/phrase-v4/experiment-v1/application-model.private.json`
+and pass the pinned integrity/version checks. Missing/invalid models show an error
+with Retry; they never silently select the alphabet engine.
+
+Set `PHRASE_LOCAL_MODEL_LOADING=0` to opt out, then restart and refresh. Default private
+mode refuses non-loopback binding; opt out before intentional LAN development.
+`npm run build` / `npm start` **cannot serve the private model**, even if development
+flags are present. Client distribution still needs participant consent and separate
+approval. Do not copy templates to `public` or deploy this private artifact.
+
+Returning approved participants still press Join, with their media choices. Signed-in
+admission is tied to the authenticated user. Guests recover using the existing signed
+HttpOnly server session, or their cryptographically verified private tab proof. Clearing
+both loses proof of the guest identity. A different browser session needs host approval.
+Turning the camera off, replacing it or reconnecting stops Sign Language Mode; enabling
+the camera does not restart recognition. Local pre-join/meeting previews are unmirrored;
+recognition input and training hand-slot ordering are unchanged.
+
+Conversation history remains accessible only during the active meeting. The backend
+stores text events with server attribution/order and idempotent IDs. LiveKit hints trigger
+immediate history sync; a five-second incremental poll recovers missed hints. The view
+starts with 100 events, offers earlier pages up to its 500-event bound, and separates
+Message from Sign Message. Failed saves keep the typed draft and expose an error; a
+failed live notification after a successful save is recovered from history. See the
+server README for authorization, retention, indexes and revocation details.
+
+Verification: `npm test`, `npm run typecheck`, targeted `npx eslint <changed files>`,
+`npm run build`, and opt-in `npm run test:meeting-phrases` (temporary database/accounts
+and the configured LiveKit service). Full findings and remaining recognition limitations
+are in `PHRASE-TRAINING-V3.md`, Phase 6.2. The static alphabet and original five-class
+phrase demo remain available.

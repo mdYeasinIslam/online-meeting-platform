@@ -66,3 +66,12 @@ test("shared overlay draws green xyz-independent points at source pixel position
  assert.equal(ctx.fillStyle,"#34d399");assert.deepEqual(arcs[0],[320,540,3,0,Math.PI*2]);assert.equal(arcs.length,1);
  drawHandLandmarks({getContext:()=>ctx},[]);assert.equal(clears.length,2);
 });
+
+test('borrowed meeting camera attaches and detaches without getUserMedia or stopping the owner track', async()=>{
+ const f=cameraFixture(); let attached=0,detached=0,usable=true;
+ const borrowed={attach:()=>{attached++;},detach:()=>{detached++;},usable:()=>usable};
+ f.dependencies.camera=async()=>assert.fail('Must not acquire another webcam');
+ const c=new PhraseCamera(f.video,()=>{},()=>{},f.dependencies,undefined,borrowed);
+ await c.start();await delay(90);usable=false;await delay(100);await c.dispose();
+ assert.equal(attached,1);assert.equal(detached,1);assert.equal(f.stats().gets,0);assert.equal(f.stats().stopped,0);assert.equal(f.stats().closed,1);
+});
