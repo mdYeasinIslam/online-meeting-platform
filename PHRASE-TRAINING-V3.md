@@ -2171,3 +2171,60 @@ The active UI implements the responsive grid, with no separate speaker-layout or
 screen-share renderer/control. Fullscreen was tested through the browser's API on
 the existing participant tile; no new layout or screen-sharing UI was introduced.
 Camera-source scoping leaves screen-sharing content outside the reflection rule.
+
+
+## Phase 7.3 — Safe production preparation (2026-12-01)
+
+The owner explicitly retained Passport. Authentication/session/account/CSRF code,
+meeting and message implementations, recognition preprocessing/thresholds, models,
+datasets, automatic local loading and Phase 6.3 camera presentation were preserved.
+SHA-256 verification found zero changes across 302 frontend protected files and 27
+backend source files; all environment files were preserved. Existing untracked ZIPs
+were left alone; no ZIP, deployment, commit, push, training or live DB change occurred.
+
+Minimal preparation: Next.js 16.1.3 → 16.4.6 within major 16; targeted compatible
+security lockfile updates; explicit public HTTPS API URL required for production
+builds; image optimizer restricted to existing Unsplash/standard Google hosts;
+stale safe-return assertions and backend test imports/fixtures corrected to test
+the actual active admission flow. The existing ESLint preset and baseline Hooks
+plugin were retained rather than rewriting meeting/recognition code for new rules.
+Final npm audits reported zero known advisories in both dependency trees.
+
+Actual verification: frontend node suite 163/163 and backend suite 20/20, no skips;
+frontend/backend TypeScript, backend lint/build and changed-frontend-file lint passed.
+Full frontend lint retains its baseline two console errors in `phrase-pilot/train.mts`
+and one existing `RoomIdSync` hook warning. Production frontend build passed with a
+controlled HTTPS test API URL; an actual loopback-URL build correctly failed.
+An isolated built backend smoke test verified production cookies/CORS, OAuth state
+and callback configuration without real Google authentication or production data.
+
+Real browser tests: email/session flow passed; two-participant synthetic-camera
+orientation passed all 23 checks; automatic loading/retry/repeated phrase captions
+and real MediaPipe startup passed. Initial combined meeting tests had two passes
+and one guest-history failure after a concurrent config edit restarted the dev
+server. The guest-history test passed on a stable focused rerun, including restored
+Message/Sign Message histories, refresh/rejoin without renewed approval and a
+separate guest still waiting. This is not claimed as one clean combined run or
+physical webcam verification. Recorded replay is not independent signer evaluation.
+
+Production probes returned 200 for all three demo/research routes, 404 for private
+model/manifest/vendor/direct-file access despite enabling flags, 200 for local logo
+optimization and 400 for an unapproved remote image. Eighteen route/root traces had no
+private dataset/file entries. Sampled private identifiers/features were absent from
+public/static assets. The production bundle embedded the explicit test API URL,
+not the local development API. Rebuild with the owner's hosting settings before
+any approved release; the local verification artifact uses a placeholder URL.
+
+Render settings were not accessed or changed; the owner's configured production
+values are not inferred from local env files. One-hop proxy trust and existing
+CORS/cookie behavior remain unchanged pending verified hosting topology. A historical
+credential-shaped MongoDB URI was confirmed without exposing it; credential
+revocation/rotation and any history remediation remain owner actions. Private
+participant-derived model production delivery remains blocked and approval-dependent.
+This phase is not a full production GO or unrestricted Bangla sentence translation.
+
+Detailed file list, dependency changes, executed checks, limitations, owner checklist
+and rollback instructions: [Phase 7.3 report](PHASE-7.3-PRODUCTION-PREPARATION.md).
+Selected pre-task rollback copies and a revision manifest are private under
+`/tmp/phase73-rollback/` while this environment remains available. No models or
+participant recordings are included in those rollback copies.

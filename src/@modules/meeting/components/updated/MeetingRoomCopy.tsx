@@ -508,13 +508,13 @@ export default function MeetingRoomCopy({ roomId }: { roomId: string }) {
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
                 <button
                   onClick={startAuthenticatedChoice}
-                  className="rounded-xl bg-blue-600 px-4 py-3 font-medium"
+                  className="rounded-xl bg-blue-600 px-4 py-3 font-medium cursor-pointer"
                 >
                   Yes, authenticate
                 </button>
                 <button
                   onClick={() => setJoinChoice("guest")}
-                  className="rounded-xl border border-white/20 px-4 py-3 font-medium"
+                  className="rounded-xl border border-white/20 px-4 py-3 font-medium cursor-pointer"
                 >
                   No, continue as guest
                 </button>
@@ -593,7 +593,7 @@ export default function MeetingRoomCopy({ roomId }: { roomId: string }) {
                       ),
                     );
                 }}
-                className="mt-6 rounded-xl border border-white/20 px-4 py-2"
+                className="mt-6 rounded-xl border border-white/20 px-4 py-2 cursor-pointer"
               >
                 Cancel request
               </button>
