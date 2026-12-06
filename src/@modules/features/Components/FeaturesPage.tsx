@@ -19,7 +19,8 @@ const features = [
     title: "Bangla Sign Language Recognition",
     description:
       "Convert Bangla Sign Language gestures into readable Bangla text in real time using AI-powered hand tracking.",
-    color: "bg-[#129c72]/12 dark:bg-(--color-primary-500) dark:text-white text-[#007a55] ",
+    color:
+      "bg-[#129c72]/12 dark:bg-(--color-primary-500) dark:text-white text-[#007a55] ",
     tag: "AI Powered",
   },
   {
@@ -27,7 +28,8 @@ const features = [
     title: "Live Bangla Captions",
     description:
       "Display spoken Bangla as live text captions so participants can follow every conversation.",
-    color: "bg-[#007a55]/12 text-[#15573c]  dark:bg-(--color-primary-500) dark:text-white",
+    color:
+      "bg-[#007a55]/12 text-[#15573c]  dark:bg-(--color-primary-500) dark:text-white",
     tag: "Real-time",
   },
   {
@@ -35,28 +37,32 @@ const features = [
     title: "HD Video Meetings",
     description:
       "Connect with friends, colleagues and teams through smooth, browser-based video meetings.",
-    color: "bg-[#15573c]/12 text-[#15573c] dark:bg-(--color-primary-500) dark:text-white",
+    color:
+      "bg-[#15573c]/12 text-[#15573c] dark:bg-(--color-primary-500) dark:text-white",
   },
   {
     icon: Users,
     title: "Multi-user Meetings",
     description:
       "Invite multiple participants and communicate together in one accessible meeting room.",
-    color: "bg-[#129c72]/12 text-[#007a55] dark:bg-(--color-primary-500) dark:text-white",
+    color:
+      "bg-[#129c72]/12 text-[#007a55] dark:bg-(--color-primary-500) dark:text-white",
   },
   {
     icon: ShieldCheck,
     title: "Secure Meetings",
     description:
       "Join private meeting rooms with authentication and controlled meeting access.",
-    color: "bg-[#007a55]/12 text-[#15573c] dark:bg-(--color-primary-500) dark:text-white",
+    color:
+      "bg-[#007a55]/12 text-[#15573c] dark:bg-(--color-primary-500) dark:text-white",
   },
   {
     icon: Globe,
     title: "Browser Based",
     description:
       "Join meetings directly from your browser without installing additional software.",
-    color: "bg-[#15573c]/12 text-[#15573c] dark:bg-(--color-primary-500) dark:text-white",
+    color:
+      "bg-[#15573c]/12 text-[#15573c] dark:bg-(--color-primary-500) dark:text-white",
   },
 ];
 
