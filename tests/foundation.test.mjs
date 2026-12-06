@@ -7,7 +7,7 @@ import { appendCaption } from "../src/@modules/captions/feed.ts";
 test("meeting destinations survive authentication without open redirects", () => {
   const path = "/meeting/524ad042-e10d-4edc-93c0-62d1f32ce54f";
   assert.equal(safeReturnPath(path), path);
-  for (const value of ["https://evil.example", "//evil.example", "/meeting/invalid", null, [path]]) assert.equal(safeReturnPath(value), "/dashboard");
+  for (const value of ["https://evil.example", "//evil.example", "/meeting/invalid", null, [path]]) assert.equal(safeReturnPath(value), "/");
 });
 const prediction = (text, timestamp, confidence = 0.95) => ({ state: "prediction", text, timestamp, confidence });
 test("stabilization requires consensus, suppresses duplicates, handles no-hand and cooldown", () => {

@@ -4,7 +4,7 @@ export type JoinRequestCopy = {
   id: string;
   displayName: string;
   participantType: "authenticated" | "guest";
-  status: "pending" | "accepted" | "rejected" | "cancelled" | "expired";
+  status: "pending" | "accepted" | "rejected" | "cancelled" | "expired" | "revoked";
   createdAt: string;
 };
 export type JoinCredentialsCopy = {
