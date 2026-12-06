@@ -68,7 +68,7 @@ export function useMeetingConnection(roomId: string) {
     };
   }, [roomId]);
 
-  async function join(choices: MediaChoices, approvedCredentials?: { token: string; serverUrl: string; roomId: string }) {
+  async function join(choices: MediaChoices, approvedCredentials?: { token: string; serverUrl: string; roomId: string }, recordingNoticeAcknowledged = false) {
     if (joiningRef.current || terminalRef.current) return;
     joiningRef.current = true;
     if (attemptRef.current) release(attemptRef.current);
@@ -85,6 +85,7 @@ export function useMeetingConnection(roomId: string) {
       const credentials = approvedCredentials ?? await fetchJoinCredentials(
         roomId,
         attempt.controller.signal,
+        recordingNoticeAcknowledged,
       );
       if (!active()) return;
       if (credentials.roomId !== roomId)

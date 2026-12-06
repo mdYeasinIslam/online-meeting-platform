@@ -1,4 +1,5 @@
 "use client";
+import { BaseLoader } from "@/src/@base/components/BaseLoader";
 import { api, ApiError } from "@/src/@libs/api/client";
 import { useAuth } from "@/src/@modules/auth/context/AuthProvider";
 import { ROOM_ID_PATTERN } from "@/src/@modules/auth/libs/return-path";
@@ -140,9 +141,10 @@ export default function MeetingRoom({ roomId }: { roomId: string }) {
     );
   if (!meeting)
     return (
-      <p role="status" className="p-6">
-        Loading meeting…
-      </p>
+      // <p role="status" className="p-6">
+      //   Loading meeting…
+      // </p>
+      <BaseLoader/>
     );
   return (
     <section className="mx-auto container p-4">

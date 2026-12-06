@@ -9,9 +9,11 @@ export interface JoinCredentials {
 export function fetchJoinCredentials(
   roomId: string,
   signal?: AbortSignal,
+  recordingNoticeAcknowledged = false,
 ): Promise<JoinCredentials> {
   return api(`/meetings/${encodeURIComponent(roomId)}/token`, {
     method: "POST",
+    body: { recordingNoticeAcknowledged },
     signal,
   });
 }
