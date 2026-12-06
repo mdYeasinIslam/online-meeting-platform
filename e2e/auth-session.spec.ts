@@ -1,0 +1,36 @@
+import { test, expect } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+
+test('existing email registration, AuthProvider refresh, logout and meeting return use the same Express session', async ({ page }) => {
+  const email = `phase73-${randomUUID()}@example.test`;
+  const password = 'phase73 temporary password 123';
+  await page.goto('/auth');
+  await page.getByRole('button', { name: 'Create an account', exact: true }).click();
+  await page.getByLabel('Display name', { exact: true }).fill('Phase73 Host');
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Create account', exact: true }).click();
+  await expect(page).toHaveURL('http://localhost:3000/');
+  await expect(page.getByRole('button', { name: 'Sign Out', exact: true })).toBeVisible();
+  const original = await page.request.get('http://localhost:5018/api/auth/me');
+  expect(original.status()).toBe(200);
+  const user = (await original.json()).user;
+  expect(user.email).toBe(email);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Sign Out', exact: true })).toBeVisible();
+  await page.goto('/dashboard');
+  await page.getByRole('button', { name: 'Create meeting', exact: true }).click();
+  await expect(page).toHaveURL(/\/meeting\/[a-f0-9-]+$/);
+  const invite = page.url();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sign Out', exact: true }).click();
+  await expect(page).toHaveURL(/\/auth/);
+  expect((await page.request.get('http://localhost:5018/api/auth/me')).status()).toBe(401);
+  await page.goto(`/auth?next=${encodeURIComponent(new URL(invite).pathname)}`);
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).toHaveURL(invite);
+  await expect(page.getByRole('heading', { name: 'Ready to join?', exact: true })).toBeVisible();
+  expect((await (await page.request.get('http://localhost:5018/api/auth/me')).json()).user.id).toBe(user.id);
+});

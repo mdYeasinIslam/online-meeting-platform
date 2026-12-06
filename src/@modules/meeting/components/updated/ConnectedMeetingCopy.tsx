@@ -1,7 +1,10 @@
 "use client";
 
+import { useMeetingPhrases } from "@/src/@modules/phrase-recognition/experimental/useMeetingPhrases";
+import { localMeetingExperiment } from "@/src/@modules/phrase-recognition/experimental/meeting-runtime";
+import SignCaptionComposerCopy from "@/src/@modules/sign-recognition/components/updated/SignCaptionComposerCopy";
 import type { RefCallback } from "react";
-import { useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import {
   useConnectionState,
   useLocalParticipant,
@@ -9,10 +12,12 @@ import {
 } from "@livekit/components-react";
 import { ConnectionState, LocalVideoTrack } from "livekit-client";
 import { Hand, HandMetal } from "lucide-react";
-import { useMeetingCaptions } from "@/src/@modules/captions/useMeetingCaptions";
-import { useMeetingChatCopy } from "@/src/@modules/captions/updated/useMeetingChatCopy";
+import { useMeetingConversationCopy } from "@/src/@modules/captions/updated/useMeetingConversationCopy";
+
 import { useSignComposer } from "@/src/@modules/sign-recognition/useSignComposer";
+import { RecognitionSessionOwner, type RecognitionMode } from "@/src/@modules/sign-recognition/session-owner";
 import { RECOGNITION_MESSAGES } from "@/src/@modules/sign-recognition/config";
+import { bindCameraSignLifecycleCopy } from "./camera-sign-lifecycleCopy";
 import MeetingControlsCopy from "./MeetingControlsCopy";
 import MeetingSidebarCopy from "./MeetingSidebarCopy";
 import ParticipantGridCopy from "./ParticipantGridCopy";
@@ -21,12 +26,14 @@ type SidebarTab = "message" | "sign";
 
 export default function ConnectedMeetingCopy({
   hostUserId,
+  roomId,
   starting,
   leaving,
   onLeave,
   endControlRef,
 }: {
   hostUserId: string;
+  roomId: string;
   starting: boolean;
   leaving: boolean;
   onLeave: () => void;
@@ -36,33 +43,54 @@ export default function ConnectedMeetingCopy({
   const state = useConnectionState();
   const { cameraTrack, isCameraEnabled, localParticipant } =
     useLocalParticipant();
-  const { captions, publish } = useMeetingCaptions(room);
-  const {
-    messages,
-    send: sendChat,
-    pending: chatPending,
-    error: chatError,
-  } = useMeetingChatCopy(room);
+  const conversation = useMeetingConversationCopy(room, roomId);
+  const { captions, publish, messages, send: sendChat, pending: chatPending, error: chatError } = conversation;
   const track =
     isCameraEnabled && cameraTrack?.track instanceof LocalVideoTrack
       ? cameraTrack.track
       : undefined;
   const connected = state === ConnectionState.Connected;
-  const composer = useSignComposer(track, connected, publish);
+  const experiment = localMeetingExperiment();
+  const [mode, setMode] = useState<RecognitionMode>(() => experiment ? "phrase" : "static");
+  const [activation, setActivation] = useState<{ track: LocalVideoTrack; media: MediaStreamTrack } | null>(null);
+  const [owner] = useState(() => new RecognitionSessionOwner());
+  const activeEngine = useSyncExternalStore(owner.subscribe, owner.getSnapshot, owner.getSnapshot);
+  useEffect(() => () => owner.cancel(), [owner]);
+  const [cameraChanging, setCameraChanging] = useState(false);
+  const cameraUsable = !cameraChanging && !!track && !track.isMuted && track.mediaStreamTrack.readyState === "live";
+  const activationValid = connected && cameraUsable && activation?.track === track && activation?.media === track?.mediaStreamTrack;
+  // Adjust this render's requested state when the captured camera identity changes.
+  // SDK event listeners below invalidate asynchronous work synchronously as well.
+  if (activation && !activationValid) setActivation(null);
+  const enabled = !!activation && activationValid;
+  const disableSign = useCallback(() => { owner.cancel(); setActivation(null); }, [owner]);
+  useEffect(() => {
+    if (!connected || !cameraUsable || !enabled) owner.cancel();
+    return bindCameraSignLifecycleCopy(room, track, disableSign);
+  }, [room, track, track?.mediaStreamTrack, connected, cameraUsable, disableSign, enabled, owner]);
+  const automatic = mode === "phrase";
+  const composer = useSignComposer(track, connected && !automatic, publish, { enabled: enabled && !automatic, owner });
+  const phrases = useMeetingPhrases(automatic ? track : undefined, connected && automatic && experiment, publish, { enabled: enabled && automatic && experiment, owner, onUnavailable: disableSign });
+  const usable = automatic ? experiment && phrases.usable : composer.usable;
+  function changeMode(next: RecognitionMode) {
+    disableSign(); setMode(next);
+  }
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<SidebarTab>("message");
 
   function toggleSignRecognition() {
-    if (!composer.enabled) {
+    if (!enabled) {
       setSidebarOpen(true);
       setActiveTab("sign");
     }
-    composer.toggle();
+    if (enabled) { disableSign(); return; }
+    if (!track || !connected || !cameraUsable || !usable) return;
+    owner.cancel(); setActivation({ track, media: track.mediaStreamTrack });
   }
 
   return (
-    <div className="flex min-h-0 flex-1 gap-3 overflow-hidden">
-      <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl">
+    <div className="flex min-h-0 flex-1 gap-3 overflow-hidden mt-">
+      <main className=" flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl">
         {state !== ConnectionState.Connected && (
           <p
             role="status"
@@ -78,36 +106,68 @@ export default function ConnectedMeetingCopy({
           endControlRef={endControlRef}
           starting={starting}
           leaving={leaving}
-          onLeave={onLeave}
+          onLeave={() => { disableSign(); onLeave(); }}
+          onCameraOff={disableSign}
+          onCameraChanging={setCameraChanging}
           signControl={
             <button
               type="button"
               aria-label={
-                composer.enabled
+                enabled
                   ? "Stop sign recognition"
                   : "Start sign recognition"
               }
-              aria-pressed={composer.enabled}
+              aria-pressed={enabled}
               disabled={
                 leaving ||
                 starting ||
                 state !== ConnectionState.Connected ||
-                (!composer.enabled && !composer.usable)
+                (!cameraUsable || (!enabled && !usable))
               }
               title={
-                composer.usable || composer.enabled
-                  ? RECOGNITION_MESSAGES[composer.status.phase]
+                usable || enabled
+                  ? automatic ? phrases.status : RECOGNITION_MESSAGES[composer.status.phase]
                   : "Connect and turn on your camera to recognize signs"
               }
               onClick={toggleSignRecognition}
-              className={`flex h-12 w-12 items-center justify-center rounded-full transition-colors disabled:opacity-40 ${composer.enabled ? "bg-emerald-700 hover:bg-emerald-600" : "bg-[#3c4048] hover:bg-[#4a4e57]"}`}
+              className={`flex h-12 w-12 items-center justify-center rounded-full transition-colors disabled:opacity-40 ${enabled ? "bg-emerald-700 hover:bg-emerald-600" : "bg-[#3c4048] hover:bg-[#4a4e57]"}`}
             >
-              {composer.enabled ? <HandMetal size={21} /> : <Hand size={21} />}
+              {enabled ? <HandMetal size={21} /> : <Hand size={21} />}
             </button>
           }
         />
       </main>
       <MeetingSidebarCopy
+        phraseControls={process.env.NODE_ENV === "development" ? <>
+          {!experiment && <p role="status" className="p-3 text-sm">Static Alphabet selected. Automatic phrases are unavailable on this server; static alphabet composition remains available.</p>}
+          <details className="p-3 text-sm" data-testid="meeting-research-controls"><summary>Research controls</summary>
+          {experiment && <>
+          <label className="p-3 text-sm">Recognition mode <select aria-label="Recognition mode" value={mode} onChange={event => changeMode(event.target.value as RecognitionMode)} className="bg-slate-800">
+            <option value="static">Static alphabet (manual composition)</option><option value="phrase">Experimental automatic phrases</option>
+          </select></label>
+          </>}
+          <details className="p-3 text-xs" data-testid="meeting-recognition-diagnostics"><summary>Active recognition diagnostics</summary>
+            <p>Selected mode: {mode} · Active engine: {activeEngine} · Static recognizer: {activeEngine === "static" && ["ready", "no-hand", "unknown", "recognizing"].includes(composer.status.phase) ? "running" : "stopped"} · Experimental recognizer: {activeEngine === "phrase" ? phrases.phase : "stopped"} · Static status: {composer.status.phase}</p>
+            <p>Loaded model: {phrases.modelVersion} · Initialization: {phrases.modelLoading ? "loading" : phrases.ready ? "ready" : "missing or invalid"} · Camera track: {track ? `${track.mediaStreamTrack.readyState}, ${track.mediaStreamTrack.getSettings().width ?? "?"}×${track.mediaStreamTrack.getSettings().height ?? "?"}` : "unavailable"}</p>
+            {phrases.recognition && <p>Segmentation: {phrases.recognition.segmentation} · Frames: {phrases.recognition.frames} · Sequence: {phrases.recognition.durationMs.toFixed(0)} ms · Last sequence: {phrases.recognition.lastFrames} frames / {phrases.recognition.lastDurationMs.toFixed(0)} ms · Top phrase: {phrases.recognition.topPhrase} · Evidence: {phrases.recognition.evidence?.toFixed(3)} · Reason: {phrases.recognition.reason} · Last accepted: {phrases.recognition.lastAccepted} · Publication: {phrases.recognition.publication}</p>}
+          </details>
+          {automatic && <>
+            <input aria-label="Import private phrase model" type="file" accept=".json" disabled={enabled || phrases.modelLoading} onChange={event => { const file = event.target.files?.[0]; if (file) void phrases.load(file); }} />
+            <label>End evidence <select aria-label="End evidence" className="bg-slate-800" disabled={enabled} value={phrases.quietMs} onChange={event => phrases.setQuietMs(Number(event.target.value))}><option value={450}>450 ms experimental</option><option value={550}>550 ms demo default</option></select></label>
+            <p className="text-xs">Raw / accepted hands: {phrases.diagnostics?.rawHands ?? 0} / {phrases.diagnostics?.acceptedHands ?? 0} · {phrases.diagnostics?.fps.toFixed(1) ?? "0"} FPS · First accepted hands: {phrases.firstHandsMs?.toFixed(0) ?? "not observed"} ms</p>
+            <pre data-testid="recognition-startup-timings" className="whitespace-pre-wrap text-xs">{JSON.stringify({ model: phrases.modelLoad.timings, trackerStartedAt: phrases.trackerStartedAt, tracker: phrases.timings, firstHandsMs: phrases.firstHandsMs }, null, 2)}</pre>
+          </>}
+          </details>
+          {automatic ? <section className="space-y-3 p-4" aria-label="Sign Language Mode">
+            <p>Sign Language Mode supports six predefined Bangla phrases.</p>
+            <p role="status">{phrases.status}</p>
+            {["error", "unavailable"].includes(phrases.modelLoad.phase) && <button className="rounded bg-emerald-700 px-3 py-2" onClick={() => void phrases.retry()}>Retry Sign Language Mode</button>}
+          </section> : <SignCaptionComposerCopy composer={composer} connected={connected} />}
+        </> : undefined}
+        historyError={conversation.historyError}
+        onRetryHistory={() => void conversation.retryHistory()}
+        hasEarlier={conversation.hasEarlier}
+        onLoadEarlier={() => void conversation.loadEarlier()}
         messages={messages}
         captions={captions}
         composer={composer}

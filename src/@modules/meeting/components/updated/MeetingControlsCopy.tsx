@@ -27,12 +27,15 @@ export default function MeetingControlsCopy({
   onLeave,
   signControl,
   endControlRef,
+  onCameraOff, onCameraChanging,
 }: {
   starting: boolean;
   leaving: boolean;
   onLeave: () => void;
   signControl: ReactNode;
   endControlRef: RefCallback<HTMLDivElement>;
+  onCameraOff?: () => void;
+  onCameraChanging?: (changing: boolean) => void;
 }) {
   const { localParticipant, isMicrophoneEnabled, isCameraEnabled } =
     useLocalParticipant();
@@ -53,11 +56,11 @@ export default function MeetingControlsCopy({
     setPending(true);
     setError("");
     try {
-      if (device === "Camera")
-        await localParticipant.setCameraEnabled(
-          !localParticipant.isCameraEnabled,
-        );
-      else
+      if (device === "Camera") {
+        if (localParticipant.isCameraEnabled) onCameraOff?.();
+        onCameraChanging?.(true);
+        await localParticipant.setCameraEnabled(!localParticipant.isCameraEnabled);
+      } else
         await localParticipant.setMicrophoneEnabled(
           !localParticipant.isMicrophoneEnabled,
         );
@@ -65,6 +68,7 @@ export default function MeetingControlsCopy({
       if (mounted.current) setError(deviceMessage(device, failure));
     } finally {
       lock.current = false;
+      if (mounted.current && device === "Camera") onCameraChanging?.(false);
       if (mounted.current) setPending(false);
       else
         for (const publication of localParticipant.trackPublications.values())
