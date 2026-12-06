@@ -73,7 +73,9 @@ export default function EndMeetingControlCopy({
       }}
     >
       <Power size={19} aria-hidden="true" />
-      <span className="hidden max-sm:text-sm sm:inline">End meeting for everyone</span>
+      <span className="hidden max-sm:text-sm sm:inline">
+        End meeting for everyone
+      </span>
     </button>
   ) : null;
   // Keep the dialog mounted while the connected controls disappear during shutdown.
