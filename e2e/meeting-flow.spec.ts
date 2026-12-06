@@ -19,6 +19,7 @@ test("register, login, create, copy invite, logout and return through authentica
   await page.getByLabel("Meeting title (optional)").fill("Supervisor demo");
   await page.getByRole("button", { name: "Create meeting", exact: true }).click();
   await expect(page).toHaveURL(/\/meeting\/[a-f0-9-]+$/);
+  await page.getByRole("checkbox", { name: /Recording notice:/ }).check();
   await expect(page.getByRole("heading", { name: "Supervisor demo" })).toBeVisible();
   await expect(page.getByText("Thesis Host (you) · Host", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Join meeting", exact: true })).toBeEnabled();

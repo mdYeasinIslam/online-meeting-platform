@@ -5,7 +5,7 @@ import { ROOM_ID_PATTERN } from "@/src/@modules/auth/libs/return-path";
 import {
   RoomAudioRenderer,
   RoomContext,
-  StartAudio
+  StartAudio,
 } from "@livekit/components-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -25,6 +25,8 @@ import {
 } from "./meeting-approval-clientCopy";
 import PreJoinCopy from "./PreJoinCopy";
 import { useMeetingConnection } from "./useMeetingConnectionCopy";
+import { BaseLoader } from "@/src/@base/components/BaseLoader";
+import toast from "react-hot-toast";
 
 export default function MeetingRoomCopy({ roomId }: { roomId: string }) {
   const [now, setNow] = useState<Date | null>(null);
@@ -58,6 +60,8 @@ export default function MeetingRoomCopy({ roomId }: { roomId: string }) {
   const [guestName, setGuestName] = useState("");
   const [joinMessage, setJoinMessage] = useState("");
   const [joinBusy, setJoinBusy] = useState(false);
+  const [recordingNoticeAcknowledged, setRecordingNoticeAcknowledged] =
+    useState(true);
   const [activeRequest, setActiveRequest] = useState<{
     id: string;
     secret?: string;
@@ -90,7 +94,9 @@ export default function MeetingRoomCopy({ roomId }: { roomId: string }) {
         secret?: string | null;
       }>(roomId, "", {
         method: "POST",
-        body: guest ? { displayName, requestKey } : {},
+        body: guest
+          ? { displayName, requestKey, recordingNoticeAcknowledged: true }
+          : { recordingNoticeAcknowledged: true },
       });
       if (data.host) {
         setJoinChoice("ready");
@@ -136,6 +142,7 @@ export default function MeetingRoomCopy({ roomId }: { roomId: string }) {
       user &&
       sessionStorage.getItem(`meeting-auth-intent:${roomId}`) === "1"
     ) {
+      if (!recordingNoticeAcknowledged) return;
       sessionStorage.removeItem(`meeting-auth-intent:${roomId}`);
       void requestAccess(user.displayName, false).catch((failure) =>
         setJoinMessage(
@@ -147,15 +154,37 @@ export default function MeetingRoomCopy({ roomId }: { roomId: string }) {
       return;
     }
     let alive = true;
-    void meetingApprovalRequestCopy<{ request: JoinRequestCopy | null }>(roomId, "/current")
-      .then(data => {
-        if (!alive || !data.request || data.request.status !== "accepted") return;
-        const entry = { id: data.request.id, displayName: data.request.displayName, participantType: data.request.participantType };
-        saveJoinRequestCopy(roomId, entry); setActiveRequest(entry); setJoinChoice("waiting");
+    void meetingApprovalRequestCopy<{ request: JoinRequestCopy | null }>(
+      roomId,
+      "/current",
+    )
+      .then((data) => {
+        if (!alive || !data.request || data.request.status !== "accepted")
+          return;
+        const entry = {
+          id: data.request.id,
+          displayName: data.request.displayName,
+          participantType: data.request.participantType,
+        };
+        saveJoinRequestCopy(roomId, entry);
+        setActiveRequest(entry);
+        setJoinChoice("waiting");
       })
-      .catch(() => { /* First-join controls remain available for an explicit retry. */ });
-    return () => { alive = false; };
-  }, [authStatus, meeting, roomId, user, requestAccess, router]);
+      .catch(() => {
+        /* First-join controls remain available for an explicit retry. */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [
+    authStatus,
+    meeting,
+    roomId,
+    user,
+    requestAccess,
+    router,
+    recordingNoticeAcknowledged,
+  ]);
 
   useEffect(() => {
     if (joinChoice !== "waiting" || !activeRequest) return;
@@ -174,7 +203,9 @@ export default function MeetingRoomCopy({ roomId }: { roomId: string }) {
         if (!alive) return;
         if (["rejected", "revoked"].includes(data.request.status)) {
           clearJoinRequestCopy(roomId);
-          setJoinChoice(data.request.status === "revoked" ? "revoked" : "rejected");
+          setJoinChoice(
+            data.request.status === "revoked" ? "revoked" : "rejected",
+          );
           return;
         }
         if (data.request.status === "expired") {
@@ -196,7 +227,11 @@ export default function MeetingRoomCopy({ roomId }: { roomId: string }) {
           setApprovedCredentials(data.credentials);
           setJoinChoice("ready");
           // Restored admission authorizes rejoin; it does not opt into media.
-          if (desiredChoices.current) await joinConnectionRef.current(desiredChoices.current, data.credentials);
+          if (desiredChoices.current)
+            await joinConnectionRef.current(
+              desiredChoices.current,
+              data.credentials,
+            );
         }
       } catch (failure) {
         if (!alive) return;
@@ -205,10 +240,27 @@ export default function MeetingRoomCopy({ roomId }: { roomId: string }) {
           setJoinChoice("expired");
           return;
         }
-        if (failure instanceof ApiError && failure.status === 403) {
-          clearJoinRequestCopy(roomId); setActiveRequest(null); setJoinChoice("choose");
+        if (
+          failure instanceof ApiError &&
+          failure.status === 409 &&
+          failure.code === "RECORDING_NOTICE_REQUIRED"
+        ) {
+          setJoinChoice("ready");
+          setJoinMessage(
+            "Read and acknowledge the recording notice to continue joining.",
+          );
+          return;
         }
-        setJoinMessage(failure instanceof Error ? failure.message : "Unable to check approval status.");
+        if (failure instanceof ApiError && failure.status === 403) {
+          clearJoinRequestCopy(roomId);
+          setActiveRequest(null);
+          setJoinChoice("choose");
+        }
+        setJoinMessage(
+          failure instanceof Error
+            ? failure.message
+            : "Unable to check approval status.",
+        );
       } finally {
         inFlight = false;
       }
@@ -299,15 +351,42 @@ export default function MeetingRoomCopy({ roomId }: { roomId: string }) {
     sessionStorage.setItem(`meeting-original-return:${roomId}`, returnTo);
     router.push(`/auth?next=${encodeURIComponent(window.location.pathname)}`);
   }
-  function beginJoin(choices: { microphone: boolean; camera: boolean }) {
+  async function beginJoin(choices: { microphone: boolean; camera: boolean }) {
+    if (!recordingNoticeAcknowledged) {
+      toast.error("Please read and acknowledge the meeting recording notice.");
+      return;
+    }
     desiredChoices.current = choices;
+    if (activeRequest) {
+      try {
+        await meetingApprovalRequestCopy(
+          roomId,
+          `/${encodeURIComponent(activeRequest.id)}/notice`,
+          {
+            method: "POST",
+            secret: activeRequest.secret,
+            body: { recordingNoticeAcknowledged: true },
+          },
+        );
+      } catch (failure) {
+        setJoinMessage(
+          failure instanceof Error
+            ? failure.message
+            : "Could not acknowledge the recording notice.",
+        );
+        return;
+      }
+      desiredChoices.current = choices;
+      await retryApprovedJoin();
+      return;
+    }
     if (approvedCredentials) {
       void retryApprovedJoin();
       return;
     }
     if (meeting?.hostUserId === user?.id) {
       setJoinChoice("ready");
-      void connection.join(choices);
+      void connection.join(choices, undefined, true);
       return;
     }
     if (user) {
@@ -340,6 +419,7 @@ export default function MeetingRoomCopy({ roomId }: { roomId: string }) {
         await connection.join(
           desiredChoices.current ?? { microphone: true, camera: true },
           result.credentials,
+          true,
         );
       }
     } catch (failure) {
@@ -419,9 +499,15 @@ export default function MeetingRoomCopy({ roomId }: { roomId: string }) {
     );
   if (!meeting)
     return (
-      <p role="status" className="p-6">
-        Loading meeting…
-      </p>
+      // <p role="status" className="p-6">
+      //   Loading meeting…
+      // </p>
+      <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 backdrop-blur-sm">
+        <div className="relative z-10 rounded-xl bg-(--color-primary-900) px-6 py-4 text-lg font-semibold text-white shadow-xl">
+          <BaseLoader color="#3B9DF8" size={30} duration={1.5} />
+          {/* <span> Joining...</span>{" "} */}
+        </div>
+      </div>
     );
   return (
     <section className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-[#11131a] px-1 pb-3 pt-0 text-white sm:px-5 sm:pt-3">
@@ -444,6 +530,24 @@ export default function MeetingRoomCopy({ roomId }: { roomId: string }) {
           <CopyInviteButton roomId={meeting.roomId} />
         </div>
       </header>
+      {!connection.room && (
+        <label className="hidden mb-2 flex shrink-0 items-start gap-2 rounded-lg border border-white/10 bg-[#24262d] px-3 py-2 text-xs text-slate-200">
+          <input
+            type="checkbox"
+            checked={recordingNoticeAcknowledged}
+            onChange={(event) =>
+              setRecordingNoticeAcknowledged(event.target.checked)
+            }
+            className="mt-0.5"
+          />
+          <span>
+            Recording notice: the host may record audio and video to private
+            storage. A visible indicator appears while recording; you may leave
+            at any time. This acknowledgment confirms you read the notice, not
+            legal consent.
+          </span>
+        </label>
+      )}
       {connection.error && (
         <p
           role="alert"
@@ -544,7 +648,7 @@ export default function MeetingRoomCopy({ roomId }: { roomId: string }) {
                 </p>
               )}
               <button
-                disabled={joinBusy}
+                disabled={joinBusy || !recordingNoticeAcknowledged}
                 onClick={() => void submitGuestRequest()}
                 className="mt-5 w-full rounded-xl bg-blue-600 px-4 py-3 font-medium disabled:opacity-50 cursor-pointer"
               >
@@ -609,8 +713,8 @@ export default function MeetingRoomCopy({ roomId }: { roomId: string }) {
                   : joinChoice === "revoked"
                     ? "Your meeting access was revoked. Request host approval to join again."
                     : joinChoice === "expired"
-                    ? "This meeting request has expired."
-                    : "Your join request was cancelled."}
+                      ? "This meeting request has expired."
+                      : "Your join request was cancelled."}
               </h2>
               <button
                 className="mt-5 rounded-xl border border-white/20 px-4 py-2 cursor-pointer"
@@ -625,7 +729,9 @@ export default function MeetingRoomCopy({ roomId }: { roomId: string }) {
           )}
           {(joinChoice === "ready" || (user && joinChoice === "choose")) && (
             <PreJoinCopy
-              name={user?.displayName ?? activeRequest?.displayName ?? guestName}
+              name={
+                user?.displayName ?? activeRequest?.displayName ?? guestName
+              }
               host={meeting.hostUserId === user?.id}
               joining={connection.joining || joinBusy}
               onJoin={async (choices) => beginJoin(choices)}

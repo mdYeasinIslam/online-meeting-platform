@@ -1,6 +1,6 @@
 "use client";
 
-import { useTracks } from "@livekit/components-react";
+import { useRoomContext, useTracks } from "@livekit/components-react";
 import { Track } from "livekit-client";
 import type { CSSProperties } from "react";
 import ParticipantTileCopy from "./ParticipantTileCopy";
@@ -14,13 +14,25 @@ function columnsFor(count: number) {
 
 export default function ParticipantGridCopy({
   hostUserId,
+  onModerate,
 }: {
   hostUserId: string;
+  onModerate: (
+    identity: string,
+    action:
+      | "mute-microphone"
+      | "turn-off-camera"
+      | "unmute-microphone"
+      | "allow-camera"
+      | "remove",
+  ) => void;
 }) {
   const tracks = useTracks(
     [{ source: Track.Source.Camera, withPlaceholder: true }],
     { onlySubscribed: false },
   );
+  const room = useRoomContext();
+  const canModerate = room.localParticipant.identity === hostUserId;
   const columns = columnsFor(tracks.length);
   const rows = Math.max(1, Math.ceil(tracks.length / columns));
   const style = {
@@ -56,6 +68,8 @@ export default function ParticipantGridCopy({
             key={track.participant.identity}
             trackRef={track}
             hostUserId={hostUserId}
+            onModerate={onModerate}
+            canModerate={canModerate}
           />
         ))}
         {!tracks.length && (

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { useAuth } from "../../auth/context/AuthProvider";
 
 interface HeroStatusCardProps {
   userName?: string;
@@ -14,12 +15,13 @@ interface HeroStatusCardProps {
 export default function HeroStatusCard({
   userName = "Great Stack",
   email = "user.greatstack@gmail.com",
-  planLabel = "PREMIUM",
+  planLabel = "General",
   meetingsCreated = 2,
   meetingsLimit = "Unlimited",
   liveClock = true,
 }: HeroStatusCardProps) {
   const [now, setNow] = useState<Date | null>(null);
+  const { user } = useAuth();
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -48,12 +50,15 @@ export default function HeroStatusCard({
       )}`
     : "Tuesday. Aug 25, 2026";
 
-    return (
-  <div className="w-full max-w-[560px] rounded-3xl border border-[#129c72]/25 bg-gradient-to-br from-[#f4fbf8] via-[#e4f5ee] to-[#c7ebdc] p-6 sm:p-8 shadow-[0_20px_50px_rgba(0,122,85,0.12)] backdrop-blur-md">
-     {/* <div className="w-full max-w-[560px] rounded-3xl border border-white/80 bg-gradient-to-br from-[#f8fbff] via-[#eef5ff] to-[#cce2ff] p-6 sm:p-8 shadow-[0_20px_50px_rgba(37,99,235,0.08)] backdrop-blur-md"> */}
+  return (
+    <div className="w-full max-w-[560px] rounded-3xl border border-[#129c72]/25 bg-gradient-to-br from-[#f4fbf8] via-[#e4f5ee] to-[#c7ebdc] p-6 sm:p-8 shadow-[0_20px_50px_rgba(0,122,85,0.12)] backdrop-blur-md">
+      {/* <div className="w-full max-w-[560px] rounded-3xl border border-white/80 bg-gradient-to-br from-[#f8fbff] via-[#eef5ff] to-[#cce2ff] p-6 sm:p-8 shadow-[0_20px_50px_rgba(37,99,235,0.08)] backdrop-blur-md"> */}
       {/* Top Greeting */}
       <p className="text-left text-lg font-normal tracking-tight text-slate-700">
-        Hi, <span className="font-medium text-slate-800">{userName}</span>
+        Hi,{" "}
+        <span className="font-medium text-slate-800">
+          {user ? user.displayName : userName}
+        </span>
       </p>
 
       {/* Center Digital Clock & Date */}
@@ -70,7 +75,7 @@ export default function HeroStatusCard({
       <div className="mt-8 flex flex-wrap items-center justify-between gap-3 px-1">
         <p className="text-xs sm:text-[13.5px] text-slate-500">
           Logged in as:{" "}
-          <span className="font-medium text-slate-800">{email}</span>
+          <span className="font-medium text-slate-800">{user? user.email:email}</span>
         </p>
 
         <span className="inline-flex items-center rounded-full bg-[#1450d8] px-4 py-1 text-[11px] font-bold tracking-wider text-white uppercase shadow-xs">

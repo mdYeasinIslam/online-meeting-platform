@@ -88,7 +88,7 @@ export default function MeetingControlsCopy({
           disabled={disabled}
           aria-pressed={isMicrophoneEnabled}
           onClick={() => void toggle("Microphone")}
-          className={`flex h-12 w-12 items-center justify-center rounded-full transition-colors disabled:opacity-50 ${isMicrophoneEnabled ? "bg-[#3c4048] hover:bg-[#4a4e57]" : "bg-red-700 hover:bg-red-600"}`}
+          className={`flex h-12 w-12 items-center justify-center rounded-full transition-colors disabled:opacity-50 cursor-pointer ${isMicrophoneEnabled ? "bg-[#3c4048] hover:bg-[#4a4e57]" : "bg-red-700 hover:bg-red-600"}`}
         >
           {/* {pending && (
             <LoaderCircle size={21} className="animate-spin" />
@@ -101,7 +101,7 @@ export default function MeetingControlsCopy({
           disabled={disabled}
           aria-pressed={isCameraEnabled}
           onClick={() => void toggle("Camera")}
-          className={`flex h-12 w-12 items-center justify-center rounded-full transition-colors disabled:opacity-50 ${isCameraEnabled ? "bg-[#3c4048] hover:bg-[#4a4e57]" : "bg-red-700 hover:bg-red-600"}`}
+          className={`flex h-12 w-12 items-center justify-center rounded-full transition-colors disabled:opacity-50 cursor-pointer ${isCameraEnabled ? "bg-[#3c4048] hover:bg-[#4a4e57]" : "bg-red-700 hover:bg-red-600"}`}
         >
           {isCameraEnabled ? <Video size={21} /> : <VideoOff size={21} />}
         </button>
@@ -112,7 +112,7 @@ export default function MeetingControlsCopy({
             aria-label={leaving ? "Leaving meeting" : "Leave meeting"}
             disabled={leaving}
             onClick={onLeave}
-            className="flex h-12 w-12 items-center justify-center rounded-full bg-red-700 transition-colors hover:bg-red-600 disabled:opacity-50"
+            className="flex h-12 w-12 items-center justify-center rounded-full bg-red-700 transition-colors hover:bg-red-600 disabled:opacity-50 cursor-pointer"
           >
             {leaving ? (
               <LoaderCircle size={21} className="animate-spin" />
