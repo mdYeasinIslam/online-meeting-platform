@@ -15,6 +15,7 @@ function columnsFor(count: number) {
 export default function ParticipantGridCopy({
   hostUserId,
   onModerate,
+  pendingModeration,
 }: {
   hostUserId: string;
   onModerate: (
@@ -23,9 +24,10 @@ export default function ParticipantGridCopy({
       | "mute-microphone"
       | "turn-off-camera"
       | "unmute-microphone"
-      | "allow-camera"
+      | "turn-on-camera"
       | "remove",
   ) => void;
+  pendingModeration: { identity: string; action: string }[];
 }) {
   const tracks = useTracks(
     [{ source: Track.Source.Camera, withPlaceholder: true }],
@@ -69,6 +71,7 @@ export default function ParticipantGridCopy({
             trackRef={track}
             hostUserId={hostUserId}
             onModerate={onModerate}
+            pendingModeration={pendingModeration}
             canModerate={canModerate}
           />
         ))}

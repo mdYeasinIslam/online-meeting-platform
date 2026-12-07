@@ -7,7 +7,7 @@ import {
   VideoTrack,
   type TrackReferenceOrPlaceholder,
 } from "@livekit/components-react";
-import { Mic, MicOff, Video, VideoOff, UserRoundX } from "lucide-react";
+import { Loader2, Mic, MicOff, Video, VideoOff, UserRoundX } from "lucide-react";
 import { Track } from "livekit-client";
 
 export default function ParticipantTileCopy({
@@ -15,6 +15,7 @@ export default function ParticipantTileCopy({
   hostUserId,
   onModerate,
   canModerate,
+  pendingModeration,
 }: {
   trackRef: TrackReferenceOrPlaceholder;
   hostUserId: string;
@@ -24,10 +25,11 @@ export default function ParticipantTileCopy({
       | "mute-microphone"
       | "turn-off-camera"
       | "unmute-microphone"
-      | "allow-camera"
+      | "turn-on-camera"
       | "remove",
   ) => void;
   canModerate: boolean;
+  pendingModeration: { identity: string; action: string }[];
 }) {
   const { participant } = trackRef;
   const participantIdentity = participant.identity;
@@ -41,6 +43,10 @@ export default function ParticipantTileCopy({
     !cameraMuted && isTrackReference(trackRef) && !!trackRef.publication.track;
   const displayName = name || participant.name || "Participant";
   const targetIsHost = identity === hostUserId;
+  const micAction = microphoneMuted ? "unmute-microphone" : "mute-microphone";
+  const cameraAction = cameraMuted ? "turn-on-camera" : "turn-off-camera";
+  const micPending = pendingModeration.some((item) => item.identity === participantIdentity && item.action === micAction);
+  const cameraPending = pendingModeration.some((item) => item.identity === participantIdentity && item.action === cameraAction);
 
   return (
     <article
@@ -61,9 +67,10 @@ export default function ParticipantTileCopy({
                 microphoneMuted ? "unmute-microphone" : "mute-microphone",
               )
             }
-            className="rounded-full bg-slate-900/90 hover:bg-slate-600 p-3 text-white cursor-pointer"
+            disabled={pendingModeration.some((item) => item.identity === participantIdentity && item.action.includes("microphone"))}
+            className="rounded-full bg-slate-900/90 hover:bg-slate-600 p-3 text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {microphoneMuted ? <Mic size={20} /> : <MicOff size={20} />}
+            {micPending ? <Loader2 size={20} className="animate-spin" /> : microphoneMuted ? <Mic size={20} /> : <MicOff size={20} />}
           </button>
           <button
             type="button"
@@ -72,19 +79,21 @@ export default function ParticipantTileCopy({
             onClick={() =>
               onModerate(
                 participantIdentity,
-                cameraMuted ? "allow-camera" : "turn-off-camera",
+                cameraMuted ? "turn-on-camera" : "turn-off-camera",
               )
             }
-            className="rounded-full bg-slate-900/90 hover:bg-slate-600  p-3 text-white cursor-pointer"
+            disabled={pendingModeration.some((item) => item.identity === participantIdentity && item.action.includes("camera"))}
+            className="rounded-full bg-slate-900/90 hover:bg-slate-600 p-3 text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {cameraMuted ? <Video size={20} /> : <VideoOff size={20} />}
+            {cameraPending ? <Loader2 size={20} className="animate-spin" /> : cameraMuted ? <Video size={20} /> : <VideoOff size={20} />}
           </button>
           <button
             type="button"
             title="Remove participant"
             aria-label={`Remove ${displayName} from meeting`}
             onClick={() => onModerate(participantIdentity, "remove")}
-            className="rounded-full bg-red-700 p-3 text-white hover:bg-red-600 cursor-pointer"
+            disabled={pendingModeration.some((item) => item.identity === participantIdentity)}
+            className="rounded-full bg-red-700 p-3 text-white hover:bg-red-600 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
           >
             <UserRoundX size={20} />
           </button>
