@@ -7,7 +7,14 @@ import {
   type ReactNode,
   type FormEvent,
 } from "react";
-import { MessageCircle, Send, Users, X, MoreVertical } from "lucide-react";
+import {
+  Loader2,
+  MessageCircle,
+  Send,
+  Users,
+  X,
+  MoreVertical,
+} from "lucide-react";
 import type { ChatMessageCopy } from "@/src/@modules/captions/updated/LiveKitChatTransportCopy";
 import CaptionPanelCopy from "@/src/@modules/captions/updated/CaptionPanelCopy";
 import type { CaptionItem } from "@/src/@modules/captions/types";
@@ -40,6 +47,7 @@ export default function MeetingSidebarCopy({
   connected,
   participants,
   onModerate,
+  pendingModeration,
   phraseControls,
   historyError,
   onRetryHistory,
@@ -72,9 +80,10 @@ export default function MeetingSidebarCopy({
       | "mute-microphone"
       | "turn-off-camera"
       | "unmute-microphone"
-      | "allow-camera"
+      | "turn-on-camera"
       | "remove",
   ) => void;
+  pendingModeration: { identity: string; action: string }[];
   phraseControls?: ReactNode;
   historyError?: string;
   onRetryHistory?: () => void;
@@ -263,40 +272,69 @@ export default function MeetingSidebarCopy({
                         </summary>
                         <div className="absolute right-0 z-40 mt-1 w-48 rounded-lg border border-white/10 bg-[#20232b] p-1 shadow-xl">
                           <button
-                            onClick={() =>
+                            onClick={(event) => {
+                              event.currentTarget
+                                .closest("details")
+                                ?.removeAttribute("open");
                               onModerate(
                                 person.identity,
                                 person.microphone
                                   ? "mute-microphone"
                                   : "unmute-microphone",
-                              )
-                            }
-                            className="block w-full rounded px-3 py-2 text-left text-sm hover:bg-white/10"
+                              );
+                            }}
+                            disabled={pendingModeration.some(
+                              (item) =>
+                                item.identity === person.identity &&
+                                item.action.includes("microphone"),
+                            )}
+                            className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                           >
+                            {pendingModeration.some(
+                              (item) =>
+                                item.identity === person.identity &&
+                                item.action.includes("microphone"),
+                            ) && <Loader2 size={14} className="animate-spin" />}
                             {person.microphone
                               ? "Mute microphone"
                               : "Allow microphone"}
                           </button>
                           <button
-                            onClick={() =>
+                            onClick={(event) => {
+                              event.currentTarget
+                                .closest("details")
+                                ?.removeAttribute("open");
                               onModerate(
                                 person.identity,
                                 person.camera
                                   ? "turn-off-camera"
-                                  : "allow-camera",
-                              )
-                            }
-                            className="block w-full rounded px-3 py-2 text-left text-sm hover:bg-white/10"
+                                  : "turn-on-camera",
+                              );
+                            }}
+                            disabled={pendingModeration.some(
+                              (item) =>
+                                item.identity === person.identity &&
+                                item.action.includes("camera"),
+                            )}
+                            className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                           >
+                            {pendingModeration.some(
+                              (item) =>
+                                item.identity === person.identity &&
+                                item.action.includes("camera"),
+                            ) && <Loader2 size={14} className="animate-spin" />}
                             {person.camera ? "Turn off camera" : "Allow camera"}
                           </button>
                           <button
-                            onClick={() =>
-                              onModerate(person.identity, "remove")
-                            }
-                            className="block w-full rounded px-3 py-2 text-left text-sm text-red-300 hover:bg-red-950/50"
+                            onClick={(event) => {
+                              event.currentTarget
+                                .closest("details")
+                                ?.removeAttribute("open");
+                              onModerate(person.identity, "remove");
+                            }}
+                            className="block w-full rounded px-3 py-2 text-left text-sm text-red-300 hover:bg-red-950/50  cursor-pointer"
                           >
-                            Remove from meeting
+                            Remove from meetingfdf
                           </button>
                         </div>
                       </details>

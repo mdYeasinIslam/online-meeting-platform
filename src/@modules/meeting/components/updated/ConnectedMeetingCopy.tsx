@@ -4,7 +4,13 @@ import { useMeetingPhrases } from "@/src/@modules/phrase-recognition/experimenta
 import { localMeetingExperiment } from "@/src/@modules/phrase-recognition/experimental/meeting-runtime";
 import SignCaptionComposerCopy from "@/src/@modules/sign-recognition/components/updated/SignCaptionComposerCopy";
 import type { RefCallback } from "react";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   useConnectionState,
   useLocalParticipant,
@@ -12,7 +18,7 @@ import {
   useParticipants,
 } from "@livekit/components-react";
 import { ConnectionState, LocalVideoTrack, RoomEvent } from "livekit-client";
-import { Hand, HandMetal } from "lucide-react";
+import { Hand, HandMetal, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { api } from "@/src/@libs/api/client";
 import toast from "react-hot-toast";
@@ -31,6 +37,7 @@ import ParticipantGridCopy from "./ParticipantGridCopy";
 import RecordingPanelCopy from "./RecordingPanelCopy";
 
 type SidebarTab = "message" | "sign" | "participants";
+type PendingModeration = { identity: string; action: string };
 
 export default function ConnectedMeetingCopy({
   hostUserId,
@@ -149,6 +156,15 @@ export default function ConnectedMeetingCopy({
   }
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<SidebarTab>("message");
+  const [pendingModeration, setPendingModeration] = useState<
+    PendingModeration[]
+  >([]);
+  const [removeTarget, setRemoveTarget] = useState<{
+    identity: string;
+    name: string;
+  } | null>(null);
+  const [removePending, setRemovePending] = useState(false);
+  const removeDialog = useRef<HTMLDialogElement>(null);
 
   const moderate = useCallback(
     async (
@@ -157,7 +173,7 @@ export default function ConnectedMeetingCopy({
         | "mute-microphone"
         | "turn-off-camera"
         | "unmute-microphone"
-        | "allow-camera"
+        | "turn-on-camera"
         | "remove",
     ) => {
       if (
@@ -167,26 +183,37 @@ export default function ConnectedMeetingCopy({
         return;
       const target = people.find((person) => person.identity === identity);
       if (!target) return;
+      if (action === "remove") {
+        setRemoveTarget({ identity, name: target.name });
+        removeDialog.current?.showModal();
+        return;
+      }
+      const sameMedia = action.includes("microphone")
+        ? "microphone"
+        : action.includes("camera")
+          ? "camera"
+          : "remove";
       if (
-        action === "remove" &&
-        !window.confirm(`Remove ${target.name} from this meeting?`)
+        pendingModeration.some(
+          (item) =>
+            item.identity === identity && item.action.includes(sameMedia),
+        )
       )
         return;
+      setPendingModeration((current) => [...current, { identity, action }]);
       try {
         await api(`/meetings/${encodeURIComponent(roomId)}/moderation`, {
           method: "POST",
           body: { identity, action },
         });
         toast.success(
-          action === "remove"
-            ? `${target.name} was removed.`
-            : action === "mute-microphone"
-              ? `${target.name}'s microphone was muted.`
-              : action === "unmute-microphone"
-                ? `${target.name}'s microphone was allowed.`
-                : action === "turn-off-camera"
-                  ? `${target.name}'s camera was turned off.`
-                  : `${target.name}'s camera was allowed.`,
+          action === "mute-microphone"
+            ? `${target.name}'s microphone was muted.`
+            : action === "unmute-microphone"
+              ? `${target.name}'s microphone was allowed.`
+              : action === "turn-off-camera"
+                ? `${target.name}'s camera was turned off.`
+                : `${target.name}'s camera was allowed.`,
         );
       } catch (failure) {
         toast.error(
@@ -194,10 +221,38 @@ export default function ConnectedMeetingCopy({
             ? failure.message
             : "Moderation action failed.",
         );
+      } finally {
+        setPendingModeration((current) =>
+          current.filter(
+            (item) => !(item.identity === identity && item.action === action),
+          ),
+        );
       }
     },
-    [hostUserId, localParticipant.identity, people, roomId],
+    [hostUserId, localParticipant.identity, pendingModeration, people, roomId],
   );
+
+  async function confirmRemove() {
+    if (!removeTarget || removePending) return;
+    setRemovePending(true);
+    try {
+      await api(`/meetings/${encodeURIComponent(roomId)}/moderation`, {
+        method: "POST",
+        body: { identity: removeTarget.identity, action: "remove" },
+      });
+      toast.success(`${removeTarget.name} was removed.`);
+      removeDialog.current?.close();
+      setRemoveTarget(null);
+    } catch (failure) {
+      toast.error(
+        failure instanceof Error
+          ? failure.message
+          : "Could not remove participant.",
+      );
+    } finally {
+      setRemovePending(false);
+    }
+  }
 
   useEffect(() => {
     const onData = (
@@ -212,18 +267,18 @@ export default function ConnectedMeetingCopy({
         };
         if (message.type !== "host-moderation") return;
         if (message.action === "mute-microphone") {
-          void localParticipant.setMicrophoneEnabled(false);
           toast("The host muted your microphone.");
         }
         if (message.action === "turn-off-camera") {
-          disableSign();
-          void localParticipant.setCameraEnabled(false);
           toast("The host turned off your camera.");
         }
         if (message.action === "unmute-microphone")
-          toast("The host allowed your microphone. Turn it on when ready.");
-        if (message.action === "allow-camera")
-          toast("The host allowed your camera. Turn it on when ready.");
+          toast("The host unmuted your microphone.");
+        if (
+          message.action === "turn-on-camera" ||
+          message.action === "allow-camera"
+        )
+          toast("The host turned on your camera.");
         if (message.action === "remove") {
           toast.error("The host removed you from the meeting.");
           disableSign();
@@ -270,6 +325,7 @@ export default function ConnectedMeetingCopy({
         <RecordingPanelCopy roomId={roomId} hostUserId={hostUserId} />
         <ParticipantGridCopy
           hostUserId={hostUserId}
+          pendingModeration={pendingModeration}
           onModerate={(identity, action) => void moderate(identity, action)}
         />
         <MeetingControlsCopy
@@ -493,7 +549,54 @@ export default function ConnectedMeetingCopy({
         connected={connected}
         participants={people}
         onModerate={(identity, action) => void moderate(identity, action)}
+        pendingModeration={pendingModeration}
       />
+      <dialog
+        ref={removeDialog}
+        aria-labelledby="remove-participant-title"
+        aria-describedby="remove-participant-description"
+        onCancel={(event) => {
+          event.preventDefault();
+          if (!removePending) {
+            removeDialog.current?.close();
+            setRemoveTarget(null);
+          }
+        }}
+        className="m-auto w-[min(90vw,30rem)] rounded-xl border border-slate-600 bg-slate-900 p-6 text-white backdrop:bg-black/70"
+      >
+        <h2 id="remove-participant-title" className="text-xl font-bold">
+          Remove participant?
+        </h2>
+        <p id="remove-participant-description" className="my-4">
+          Are you sure you want to remove{" "}
+          {removeTarget?.name || "this participant"} from the meeting? They will
+          be disconnected from the current meeting.
+        </p>
+        <div className="flex justify-end gap-3">
+          <button
+            type="button"
+            disabled={removePending}
+            onClick={() => {
+              removeDialog.current?.close();
+              setRemoveTarget(null);
+            }}
+            className="rounded border px-4 py-2 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed hover:bg-gray-400!"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={removePending}
+            onClick={() => void confirmRemove()}
+            className="flex items-center gap-2 rounded bg-red-700 hover:bg-red-800 px-4 py-2 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+          >
+            {removePending && (
+              <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+            )}
+            {removePending ? "Removing…" : "Remove participant"}
+          </button>
+        </div>
+      </dialog>
     </div>
   );
 }
