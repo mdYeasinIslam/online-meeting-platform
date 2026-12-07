@@ -27,8 +27,14 @@ import PreJoinCopy from "./PreJoinCopy";
 import { useMeetingConnection } from "./useMeetingConnectionCopy";
 import { BaseLoader } from "@/src/@base/components/BaseLoader";
 import toast from "react-hot-toast";
-
-export default function MeetingRoomCopy({ roomId }: { roomId: string }) {
+interface MeetingRoomCopyProps {
+  roomId: string;
+  liveClock?: boolean;
+}
+export default function MeetingRoomCopy({
+  roomId,
+  liveClock = true,
+}: MeetingRoomCopyProps) {
   const [now, setNow] = useState<Date | null>(null);
 
   const router = useRouter();
@@ -78,6 +84,19 @@ export default function MeetingRoomCopy({ roomId }: { roomId: string }) {
   const joinConnectionRef = useRef(connection.join);
   joinConnectionRef.current = connection.join;
 
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setNow(new Date());
+    if (!liveClock) return;
+
+    const timer = setInterval(() => {
+      setNow(new Date());
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [liveClock]);
+  
   const formattedTime = now
     ? now.toLocaleTimeString("en-US", {
         hour: "2-digit",
