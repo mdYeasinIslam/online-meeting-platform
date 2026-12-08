@@ -9,6 +9,7 @@ import EndMeetingControl from "./EndMeetingControl";
 import CopyInviteButton from "./CopyInviteButton";
 import type { MeetingList } from "../types";
 import toast from "react-hot-toast";
+import DashboardNav from "@/src/@modules/dashboard/user/DashboardNav";
 type RecordingItem = { id: string; title: string; status: string; createdAt: string; startedAt: string | null; durationSeconds: number | null };
 export default function Dashboard() {
   const { user } = useAuth();
@@ -59,8 +60,9 @@ export default function Dashboard() {
   return (
     <section className="mx-auto max-w-5xl p-6">
       <h1 className="text-3xl font-bold">Your meetings</h1>
+      <DashboardNav />
       <p className="mt-3">Welcome, {user?.displayName}.</p>
-      <section className="my-6" aria-label="Recordings">
+      <section id="recordings" className="my-6 scroll-mt-24" aria-label="Recordings">
         <h2 className="text-xl font-semibold">Recordings</h2>
         {!recordings ? <p role="status" className="mt-3 text-slate-400">Loading recordings…</p> : recordings.length === 0 ? <p className="mt-3 text-slate-400">No saved recordings.</p> : <ul className="mt-3 space-y-3">{recordings.map(item => <li key={item.id} className="rounded-xl border border-slate-700 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold">{item.title}</p><p className="text-sm text-slate-400">{new Date(item.startedAt ?? item.createdAt).toLocaleString()} · {item.durationSeconds == null ? "Duration unavailable" : `${Math.floor(item.durationSeconds / 60)}:${String(Math.floor(item.durationSeconds % 60)).padStart(2, "0")}`} · {item.status}</p></div><div className="flex gap-2"><button disabled={recordingBusy === item.id || item.status !== "completed"} onClick={() => void recordingAction(item.id, "watch")} className="rounded border px-3 py-1.5 disabled:opacity-50">Watch</button><button disabled={recordingBusy === item.id || item.status !== "completed"} onClick={() => void recordingAction(item.id, "download")} className="rounded border px-3 py-1.5 disabled:opacity-50">Download</button><button disabled={recordingBusy === item.id || item.status === "starting" || item.status === "recording" || item.status === "processing"} onClick={() => void recordingAction(item.id, "delete")} className="rounded border border-red-700 px-3 py-1.5 text-red-200 disabled:opacity-50">Delete</button></div></div>
