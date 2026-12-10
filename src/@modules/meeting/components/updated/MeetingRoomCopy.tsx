@@ -86,7 +86,6 @@ export default function MeetingRoomCopy({
 
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setNow(new Date());
     if (!liveClock) return;
 
@@ -111,6 +110,7 @@ export default function MeetingRoomCopy({
         host?: boolean;
         request?: JoinRequestCopy;
         secret?: string | null;
+        reused?: boolean;
       }>(roomId, "", {
         method: "POST",
         body: guest
@@ -126,10 +126,8 @@ export default function MeetingRoomCopy({
       const entry = {
         id: data.request.id,
         secret: data.secret ?? undefined,
-        displayName,
-        participantType: guest
-          ? ("guest" as const)
-          : ("authenticated" as const),
+        displayName: data.request.displayName || displayName,
+        participantType: data.request.participantType,
       };
       saveJoinRequestCopy(roomId, entry);
       setActiveRequest(entry);
@@ -157,40 +155,44 @@ export default function MeetingRoomCopy({
       setJoinChoice("waiting");
       return;
     }
-    if (
-      user &&
-      sessionStorage.getItem(`meeting-auth-intent:${roomId}`) === "1"
-    ) {
-      if (!recordingNoticeAcknowledged) return;
-      sessionStorage.removeItem(`meeting-auth-intent:${roomId}`);
-      void requestAccess(user.displayName, false).catch((failure) =>
-        setJoinMessage(
-          failure instanceof Error
-            ? failure.message
-            : "Unable to request access.",
-        ),
-      );
-      return;
-    }
+    const authenticatedJoinIntent = Boolean(
+      user && sessionStorage.getItem(`meeting-auth-intent:${roomId}`) === "1",
+    );
     let alive = true;
     void meetingApprovalRequestCopy<{ request: JoinRequestCopy | null }>(
       roomId,
       "/current",
     )
       .then((data) => {
-        if (!alive || !data.request || data.request.status !== "accepted")
+        if (!alive) return;
+        if (data.request) {
+          if (authenticatedJoinIntent)
+            sessionStorage.removeItem(`meeting-auth-intent:${roomId}`);
+          const entry = {
+            id: data.request.id,
+            displayName: data.request.displayName,
+            participantType: data.request.participantType,
+          };
+          saveJoinRequestCopy(roomId, entry);
+          setActiveRequest(entry);
+          setJoinChoice(
+            data.request.status === "accepted" ? "ready" : "waiting",
+          );
           return;
-        const entry = {
-          id: data.request.id,
-          displayName: data.request.displayName,
-          participantType: data.request.participantType,
-        };
-        saveJoinRequestCopy(roomId, entry);
-        setActiveRequest(entry);
-        setJoinChoice("waiting");
+        }
+        if (authenticatedJoinIntent && recordingNoticeAcknowledged) {
+          sessionStorage.removeItem(`meeting-auth-intent:${roomId}`);
+          void requestAccess(user!.displayName, false).catch((failure) =>
+            setJoinMessage(
+              failure instanceof Error
+                ? failure.message
+                : "Unable to request access.",
+            ),
+          );
+        }
       })
       .catch(() => {
-        /* First-join controls remain available for an explicit retry. */
+        /* Keep the context for retry; never replace a guest admission after a lookup error. */
       });
     return () => {
       alive = false;
@@ -242,15 +244,18 @@ export default function MeetingRoomCopy({
           data.credentials &&
           !connectingApproved.current
         ) {
-          connectingApproved.current = true;
           setApprovedCredentials(data.credentials);
-          setJoinChoice("ready");
-          // Restored admission authorizes rejoin; it does not opt into media.
-          if (desiredChoices.current)
+          if (desiredChoices.current) {
+            connectingApproved.current = true;
+            setJoinChoice("ready");
             await joinConnectionRef.current(
               desiredChoices.current,
               data.credentials,
             );
+          } else {
+            // Restored approval returns to prejoin; the user chooses when to reconnect.
+            setJoinChoice("ready");
+          }
         }
       } catch (failure) {
         if (!alive) return;
@@ -749,7 +754,9 @@ export default function MeetingRoomCopy({
           {(joinChoice === "ready" || (user && joinChoice === "choose")) && (
             <PreJoinCopy
               name={
-                user?.displayName ?? activeRequest?.displayName ?? guestName
+                activeRequest?.participantType === "guest"
+                  ? activeRequest.displayName
+                  : user?.displayName ?? activeRequest?.displayName ?? guestName
               }
               host={meeting.hostUserId === user?.id}
               joining={connection.joining || joinBusy}
