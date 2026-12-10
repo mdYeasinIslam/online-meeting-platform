@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import LandingHeaderUpdated from "../@base/layouts/LandingHeaderUpdated";
 import Provider from "../@libs/context/Provider";
-import toast, { Toaster } from "react-hot-toast";
+import RouteShell from "../@modules/dashboard/shared/RouteShell";
 
 import "./globals.css";
 export const metadata: Metadata = {
@@ -13,11 +12,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body className="bg-[#1B2431] text-white">
-        <Provider>
-          <LandingHeaderUpdated />
-          <main>{children}</main>
-        </Provider>
-        <Toaster />
+        <Provider><RouteShell>{children}</RouteShell></Provider>
       </body>
     </html>
   );
