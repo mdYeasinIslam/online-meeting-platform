@@ -3,16 +3,19 @@ import { FormEvent, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { adminApi } from "./api";
 import { API_BASE_URL } from "@/src/@libs/api/client";
+import { BaseLoader } from "@/src/@base/components/BaseLoader";
 export default function AdminLogin() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [useReadyMadeCredentials, setUseReadyMadeCredentials] = useState(false);
+  const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const router = useRouter();
   const params = useSearchParams();
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (pending) return;
     setError("");
+    setPending(true);
     try {
       await adminApi("/auth/login", {
         method: "POST",
@@ -25,7 +28,7 @@ export default function AdminLogin() {
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign-in failed");
-    }
+    } finally { setPending(false); }
   }
   return (
     <main className="grid min-h-screen place-items-center bg-slate-950 p-2 md:p-5 text-white">
@@ -69,23 +72,9 @@ export default function AdminLogin() {
             className="mt-1 w-full rounded border border-slate-700 bg-slate-950 p-3"
           />
         </label>
-        <label className="mt-4 flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={useReadyMadeCredentials}
-            onChange={(e) => {
-              const checked = e.target.checked;
-              setUseReadyMadeCredentials(checked);
-              setEmail(checked ? "admin@gmail.com" : "");
-              setPassword(checked ? "YourStrongAdminPass2026" : "");
-            }}
-            className="accent-blue-600"
-          />
-          Use ready-made credentials
-        </label>
-
-        <button className="mt-6 w-full rounded bg-blue-600 p-3 font-semibold cursor-pointer">
-          Sign in
+        <button disabled={pending} aria-busy={pending} className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded bg-blue-600 p-3 font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60">
+          {pending && <BaseLoader color="#fff" size={18} label="Signing in" />}
+          {pending ? "Signing in..." : "Sign In"}
         </button>
         <a
           href={`${API_BASE_URL}/admin/auth/google`}

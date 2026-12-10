@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { api } from "@/src/@libs/api/client";
 import { useAuth } from "@/src/@modules/auth/context/AuthProvider";
 import Link from "next/link";
@@ -12,6 +12,7 @@ import {
   type PageMetadata,
 } from "../shared/pagination";
 import { useDashboardData } from "../shared/useDashboardData";
+import { BaseLoader } from "@/src/@base/components/BaseLoader";
 
 type Section =
   | "overview"
@@ -33,6 +34,12 @@ export default function UserSection({ section }: { section: Section }) {
 }
 function SectionContent({ section }: { section: Section }) {
   const { user } = useAuth();
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const [passwordMessage, setPasswordMessage] = useState("");
+  const [passwordError, setPasswordError] = useState("");
   const [query, setQuery] = useState({
     page: 1,
     filters:
@@ -63,6 +70,20 @@ function SectionContent({ section }: { section: Section }) {
       : section === "participants"
         ? (data?.items ?? [])
         : (data?.recordings ?? []);
+  async function changePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPasswordMessage(""); setPasswordError("");
+    if (newPassword.length < 8) { setPasswordError("New password must be at least 8 characters."); return; }
+    if (newPassword !== confirmPassword) { setPasswordError("New passwords do not match."); return; }
+    setPasswordBusy(true);
+    try {
+      await api("/auth/change-password", { method: "POST", body: { currentPassword, newPassword } });
+      setCurrentPassword(""); setNewPassword(""); setConfirmPassword("");
+      setPasswordMessage("Password updated successfully.");
+    } catch (failure) {
+      setPasswordError(failure instanceof Error ? failure.message : "Unable to update password.");
+    } finally { setPasswordBusy(false); }
+  }
   return (
     <section className="mx-auto max-w-6xl">
       <h1 className="text-3xl font-bold">
@@ -96,6 +117,7 @@ function SectionContent({ section }: { section: Section }) {
         reload={reload}
       />
       {section === "profile" && user && (
+        <>
         <dl className="max-w-xl divide-y divide-slate-700 rounded-xl border border-slate-700 bg-slate-900 px-4">
           {[
             ["Name", user.displayName],
@@ -108,6 +130,17 @@ function SectionContent({ section }: { section: Section }) {
             </div>
           ))}
         </dl>
+        <form onSubmit={(event) => void changePassword(event)} className="mt-8 max-w-xl rounded-xl border border-slate-700 bg-slate-900 p-5">
+          <h2 className="text-xl font-semibold">Change Password</h2>
+          <p className="mt-1 text-sm text-slate-400">Use at least 8 characters for your new password.</p>
+          {passwordError && <p role="alert" className="mt-4 text-red-300">{passwordError}</p>}
+          {passwordMessage && <p role="status" className="mt-4 text-emerald-300">{passwordMessage}</p>}
+          <label className="mt-4 block text-sm">Current Password<input required type="password" autoComplete="current-password" value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} className="mt-1 w-full rounded border border-slate-700 bg-slate-950 p-3" /></label>
+          <label className="mt-4 block text-sm">New Password<input required minLength={8} type="password" autoComplete="new-password" value={newPassword} onChange={event => setNewPassword(event.target.value)} className="mt-1 w-full rounded border border-slate-700 bg-slate-950 p-3" /></label>
+          <label className="mt-4 block text-sm">Confirm New Password<input required minLength={8} type="password" autoComplete="new-password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} className="mt-1 w-full rounded border border-slate-700 bg-slate-950 p-3" /></label>
+          <button disabled={passwordBusy} aria-busy={passwordBusy} className="mt-5 inline-flex items-center gap-2 rounded bg-indigo-600 px-4 py-2 font-semibold disabled:opacity-60">{passwordBusy && <BaseLoader color="#fff" size={18} label="Updating" />}{passwordBusy ? "Updating…" : "Update password"}</button>
+        </form>
+        </>
       )}
       {data && section === "overview" && (
         <>

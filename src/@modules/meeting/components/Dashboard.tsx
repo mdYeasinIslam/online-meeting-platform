@@ -9,6 +9,7 @@ import EndMeetingControl from "./EndMeetingControl";
 import CopyInviteButton from "./CopyInviteButton";
 import type { MeetingList } from "../types";
 import toast from "react-hot-toast";
+import { InlineLoading } from "@/src/@modules/dashboard/shared/DashboardLoading";
 type RecordingItem = {
   id: string;
   title: string;
@@ -99,9 +100,7 @@ export default function Dashboard() {
       >
         <h2 className="text-xl font-semibold">Recordings</h2>
         {!recordings ? (
-          <p role="status" className="mt-3 text-slate-400">
-            Loading recordings…
-          </p>
+          <p role="status" className="mt-3"><InlineLoading label="Loading recordings" /></p>
         ) : recordings.length === 0 ? (
           <p className="mt-3 text-slate-400">No saved recordings.</p>
         ) : (
@@ -199,9 +198,7 @@ export default function Dashboard() {
           </button>
         </div>
       ) : !data ? (
-        <p role="status" className="my-4">
-          Loading meetings…
-        </p>
+        <p role="status" className="my-4"><InlineLoading label="Loading meetings" /></p>
       ) : (
         <>
           {!data.meetings.length && (
