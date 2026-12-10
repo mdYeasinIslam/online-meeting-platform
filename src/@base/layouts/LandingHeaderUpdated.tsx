@@ -51,7 +51,7 @@ export default function LandingHeaderUpdated() {
     <header
       className={cn(
         "flex lg:flex-wrap items-center justify-between gap-2 md:gap-4 border-b border-slate-700 px-2 py-2 lg:px-6 lg:py-4",
-        pathname === "/auth" || pathname.includes("/meeting") ? "hidden" : "",
+        pathname === "/auth" || pathname.includes("/dashboard") ? "hidden" : "",
       )}
     >
       {isBusy && (
