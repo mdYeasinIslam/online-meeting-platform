@@ -6,6 +6,7 @@ import { API_BASE_URL } from "@/src/@libs/api/client";
 export default function AdminLogin() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [useReadyMadeCredentials, setUseReadyMadeCredentials] = useState(false);
   const [error, setError] = useState("");
   const router = useRouter();
   const params = useSearchParams();
@@ -27,10 +28,10 @@ export default function AdminLogin() {
     }
   }
   return (
-    <main className="grid min-h-screen place-items-center bg-slate-950 p-5 text-white">
+    <main className="grid min-h-screen place-items-center bg-slate-950 p-2 md:p-5 text-white">
       <form
         onSubmit={(e) => void submit(e)}
-        className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-8"
+        className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-4 md:p-8"
       >
         <h1 className="text-2xl font-bold">Administrator sign in</h1>
         <p className="mt-2 text-sm text-slate-400">
@@ -68,12 +69,27 @@ export default function AdminLogin() {
             className="mt-1 w-full rounded border border-slate-700 bg-slate-950 p-3"
           />
         </label>
-        <button className="mt-6 w-full rounded bg-blue-600 p-3 font-semibold">
+        <label className="mt-4 flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={useReadyMadeCredentials}
+            onChange={(e) => {
+              const checked = e.target.checked;
+              setUseReadyMadeCredentials(checked);
+              setEmail(checked ? "admin@gmail.com" : "");
+              setPassword(checked ? "YourStrongAdminPass2026" : "");
+            }}
+            className="accent-blue-600"
+          />
+          Use ready-made credentials
+        </label>
+
+        <button className="mt-6 w-full rounded bg-blue-600 p-3 font-semibold cursor-pointer">
           Sign in
         </button>
         <a
           href={`${API_BASE_URL}/admin/auth/google`}
-          className="mt-3 block rounded border border-slate-700 p-3 text-center"
+          className="mt-3 block rounded border border-slate-700 p-3 text-center cursor-pointer"
         >
           Continue with Google
         </a>
