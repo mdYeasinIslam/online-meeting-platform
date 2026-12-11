@@ -3,9 +3,9 @@ import { useEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "../context/AuthProvider";
 import { safeReturnPath } from "../libs/return-path";
-import toast from "react-hot-toast";
+import { DashboardLoadingOverlay } from "@/src/@modules/dashboard/shared/DashboardLoading";
 export default function AuthGuard({ children }: { children: ReactNode }) {
-  const { user, status, error, refresh } = useAuth();
+  const { user, status, error } = useAuth();
   const path = usePathname();
   const router = useRouter();
   useEffect(() => {
@@ -29,7 +29,7 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
     //   </section>
     // );
   if (status === "loading" || !user)
-    console.warn("Checking your session…", { duration: 2000 });
+    return path.startsWith("/dashboard") ? <DashboardLoadingOverlay label="Checking your session" /> : children;
     // return (
     //   <p role="status" className="p-6">
     //     Checking your session…

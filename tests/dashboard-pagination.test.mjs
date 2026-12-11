@@ -31,13 +31,13 @@ test("page changes preserve supported filters and changing a filter resets page 
 });
 
 test("pagination renders reliable totals and correctly disables first/last/loading controls", () => {
-  const first = render(Pagination, { page: 1, metadata: { page: 1, pageSize: 20, total: 41, hasMore: true }, loading: false, onPage() {} });
-  assert.match(first, /Page 1 of 3 · 41 records/); assert.equal((first.match(/disabled=""/g) ?? []).length, 1);
-  const last = render(Pagination, { page: 3, metadata: { page: 3, pageSize: 20, total: 41, hasMore: false }, loading: false, onPage() {} });
+  const first = render(Pagination, { page: 1, metadata: { page: 1, pageSize: 8, total: 41, hasMore: true }, loading: false, onPage() {} });
+  assert.match(first, /Page 1 of 6 · 41 records/); assert.equal((first.match(/disabled=""/g) ?? []).length, 1);
+  const last = render(Pagination, { page: 6, metadata: { page: 6, pageSize: 8, total: 41, hasMore: false }, loading: false, onPage() {} });
   assert.equal((last.match(/disabled=""/g) ?? []).length, 1);
   const loading = render(Pagination, { page: 2, loading: true, onPage() {} });
   assert.equal((loading.match(/disabled=""/g) ?? []).length, 2); assert.doesNotMatch(loading, /records| of /);
-  assert.equal(paging.pageLabel(1, { page: 1, pageSize: 20, total: 0, hasMore: false }), "Page 1 of 1 · 0 records");
+  assert.equal(paging.pageLabel(1, { page: 1, pageSize: 8, total: 0, hasMore: false }), "Page 1 of 1 · 0 records");
 });
 
 test("actual state controls render loading, empty and retryable API errors", () => {

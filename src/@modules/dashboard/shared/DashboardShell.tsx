@@ -89,7 +89,7 @@ function Navigation({ items }: { items: DashboardNavItem[] }) {
             key={href}
             href={href}
             aria-current={active ? "page" : undefined}
-            className={`group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${active ? "bg-indigo-500/15 text-indigo-200" : "text-slate-400 hover:bg-slate-800 hover:text-slate-100"}`}
+            className={`group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${active ? "bg-indigo-500/15 text-indigo-200" : "text-[var(--color-dashboard-text-secondary)] hover:bg-[var(--color-dashboard-input)] hover:text-[var(--color-dashboard-text-primary)]"}`}
           >
             {active && (
               <span
@@ -104,7 +104,7 @@ function Navigation({ items }: { items: DashboardNavItem[] }) {
               className={
                 active
                   ? "text-indigo-300"
-                  : "text-slate-500 group-hover:text-slate-300"
+                  : "text-[var(--color-dashboard-text-muted)] group-hover:text-[var(--color-dashboard-text-primary)]"
               }
             />
             {label}
@@ -131,8 +131,8 @@ export default function DashboardShell({
   admin?: boolean;
 }) {
   return (
-    <div className="min-h-screen bg-(--color-primary-900) text-slate-100 md:flex">
-      <aside className="w-full shrink-0 border-b border-slate-800 bg-slate-950 p-4 sm:p-5 md:min-h-screen md:w-64 md:border-b-0 md:border-r">
+    <div className="min-h-screen bg-(--color-primary-900) text-[var(--color-dashboard-text-primary)] md:flex">
+      <aside className="w-full shrink-0 border-b border-[var(--color-dashboard-border)] bg-[var(--color-dashboard-background)] p-4 sm:p-5 md:min-h-screen md:w-64 md:border-b-0 md:border-r">
         <div className="flex items-center justify-between gap-3 md:block">
           <Link
             href={admin ? "/admin" : "/dashboard"}
@@ -143,7 +143,7 @@ export default function DashboardShell({
             </span>
             {title}
           </Link>
-          <span className="hidden text-xs uppercase tracking-[0.18em] text-slate-500 md:mt-2 md:block">
+          <span className="hidden text-xs uppercase tracking-[0.18em] text-[var(--color-dashboard-text-muted)] md:mt-2 md:block">
             {admin ? "Administration" : "Workspace"}
           </span>
         </div>
@@ -151,15 +151,15 @@ export default function DashboardShell({
           <Navigation items={navigation} />
         </div>
         {account && (
-          <div className="mt-6 border-t border-slate-800 pt-4 text-sm md:mt-8">
-            <p className="truncate text-slate-400" title={account}>
+          <div className="mt-6 border-t border-[var(--color-dashboard-border)] pt-4 text-sm md:mt-8">
+            <p className="truncate text-[var(--color-dashboard-text-secondary)]" title={account}>
               {account}
             </p>
             <div className="flex justify-between gap-2">
               {onLogout && (
                 <button
                   onClick={onLogout}
-                  className="w-full mt-3 inline-flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-slate-200 transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 cursor-pointer"
+                  className="w-full mt-3 inline-flex items-center gap-2 rounded-lg border border-[var(--color-dashboard-border)] px-3 py-2 text-slate-200 transition-colors hover:bg-[var(--color-dashboard-input)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 cursor-pointer"
                 >
                   <LogOut size={15} aria-hidden="true" />
                   Sign out
@@ -167,7 +167,7 @@ export default function DashboardShell({
               )}
               <Link
                 href={"/"}
-                className="w-full mt-3 inline-flex justify-center items-center gap-2 rounded-lg border border-slate-700 text-center px-3 py-2 text-slate-200 transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 cursor-pointer"
+                className="w-full mt-3 inline-flex justify-center items-center gap-2 rounded-lg border border-[var(--color-dashboard-border)] text-center px-3 py-2 text-slate-200 transition-colors hover:bg-[var(--color-dashboard-input)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 cursor-pointer"
               >
                 <FaBackward size={15} aria-hidden="true" />
                 Back
