@@ -27,6 +27,7 @@ import PreJoinCopy from "./PreJoinCopy";
 import { useMeetingConnection } from "./useMeetingConnectionCopy";
 import { BaseLoader } from "@/src/@base/components/BaseLoader";
 import toast from "react-hot-toast";
+import useGlobalState from "@/src/@libs/hooks/useGlobalState";
 interface MeetingRoomCopyProps {
   roomId: string;
   liveClock?: boolean;
@@ -40,6 +41,10 @@ export default function MeetingRoomCopy({
   const router = useRouter();
   const { user, status: authStatus } = useAuth();
   const connection = useMeetingConnection(roomId);
+  const [, setGlobalBusy] = useGlobalState<boolean | null>({
+    key: "isBusy",
+    initialValue: false,
+  });
   const leavingRef = useRef(false);
   const [endControlSlot, setEndControlSlot] = useState<HTMLDivElement | null>(
     null,
@@ -95,6 +100,16 @@ export default function MeetingRoomCopy({
 
     return () => clearInterval(timer);
   }, [liveClock]);
+
+  // The landing header can remain mounted across App Router navigation. Clear
+  // its join overlay when this route has either loaded the meeting or reached
+  // a terminal/error state, so a failed lookup is recoverable as well.
+  useEffect(() => {
+    if (meeting || error || lookupTerminal) setGlobalBusy(false);
+    // setGlobalBusy is an event dispatcher recreated by the small global-state
+    // hook; the state values are the lifecycle inputs for this effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [meeting, error, lookupTerminal]);
   
   const formattedTime = now
     ? now.toLocaleTimeString("en-US", {
@@ -102,7 +117,7 @@ export default function MeetingRoomCopy({
         minute: "2-digit",
         hour12: true,
       })
-    : "04:03 PM";
+    : "00:00 PM";
 
   const requestAccess = useCallback(
     async (displayName: string, guest: boolean, requestKey?: string) => {
@@ -376,12 +391,14 @@ export default function MeetingRoomCopy({
     router.push(`/auth?next=${encodeURIComponent(window.location.pathname)}`);
   }
   async function beginJoin(choices: { microphone: boolean; camera: boolean }) {
+    if (joinBusy || connection.joining) return;
     if (!recordingNoticeAcknowledged) {
       toast.error("Please read and acknowledge the meeting recording notice.");
       return;
     }
     desiredChoices.current = choices;
     if (activeRequest) {
+      setJoinBusy(true);
       try {
         await meetingApprovalRequestCopy(
           roomId,
@@ -392,6 +409,7 @@ export default function MeetingRoomCopy({
             body: { recordingNoticeAcknowledged: true },
           },
         );
+        await retryApprovedJoin();
       } catch (failure) {
         setJoinMessage(
           failure instanceof Error
@@ -399,9 +417,9 @@ export default function MeetingRoomCopy({
             : "Could not acknowledge the recording notice.",
         );
         return;
+      } finally {
+        setJoinBusy(false);
       }
-      desiredChoices.current = choices;
-      await retryApprovedJoin();
       return;
     }
     if (approvedCredentials) {

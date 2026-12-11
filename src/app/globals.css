@@ -11,6 +11,26 @@
   --color-primary-500: #007a55;
   --color-primary-800: #15573c;
   --color-primary-900: #1B2431;
+
+  /* Dashboard semantic palette */
+  --color-dashboard-background: #0B1220;
+  --color-dashboard-header: #111A2B;
+  --color-dashboard-card: #1B2736;
+  --color-dashboard-form: #1A2935;
+  --color-dashboard-input: #172235;
+  --color-dashboard-teal-primary: #10B981;
+  --color-dashboard-teal-secondary: #0D9488;
+  --color-dashboard-teal-hover: #059669;
+  --color-dashboard-success: #34D399;
+  --color-dashboard-text-primary: #F1F5F9;
+  --color-dashboard-text-secondary: #94A3B8;
+  --color-dashboard-text-muted: #64748B;
+  --color-dashboard-text-soft: #CBD5E1;
+  --color-dashboard-border: #334155;
+  --color-dashboard-divider: #293748;
+  --color-dashboard-overlay: #080F1D;
+  --color-dashboard-danger: #FCA5A5;
+
 }
 
 .hidden_scrollbar {

@@ -95,14 +95,14 @@ export default function JoinMeetingForm() {
   }
 
   return (
-    <div className="my-6 min-w-0 ">
+    <div className="min-w-0">
       <button
         ref={trigger}
         type="button"
         aria-expanded={open}
         aria-controls={`${id}-panel`}
         onClick={() => (open ? close() : setOpen(true))}
-        className="rounded bg-blue-700 p-3 mb-3"
+        className="rounded-xl border border-[var(--color-dashboard-teal-secondary)]/70 bg-[var(--color-dashboard-teal-secondary)]/30 px-5 py-3 font-semibold text-[var(--color-dashboard-text-primary)] transition hover:border-[var(--color-dashboard-teal-primary)] hover:bg-[var(--color-dashboard-teal-secondary)]/50 focus:outline-none focus:ring-2 focus:ring-[var(--color-dashboard-teal-primary)]/30 cursor-pointer"
       >
         Join meeting
       </button>
@@ -113,7 +113,7 @@ export default function JoinMeetingForm() {
           // className="absolute top-1/4 left-[30%] mt-3 min-w-0 rounded-xl border border-slate-700 bg-slate-900 p-4"
           className={`${
             open ? " scale-[1] opacity-100 " : " scale-[0] opacity-0 "
-          } w-full h-screen fixed top-0 left-0 z-20 dark:bg-black/40 bg-[#0000002a] flex items-center justify-center transition-all duration-300`}
+          } fixed left-0 top-0 z-20 flex h-screen w-full items-center justify-center bg-[var(--color-dashboard-overlay)]/80 transition-all duration-300`}
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               event.preventDefault();
@@ -122,7 +122,7 @@ export default function JoinMeetingForm() {
           }}
         >
           <div
-            className={`w-[90%] md:w-[30%] dark:bg-slate-800 bg-secondary rounded-lg p-4`}
+            className="w-[90%] max-w-lg rounded-2xl border border-[var(--color-dashboard-border)] bg-[var(--color-dashboard-card)] p-6 text-[var(--color-dashboard-text-primary)] shadow-2xl"
           >
             <h2 id={`${id}-title`} className="text-xl font-semibold">
               Join a meeting
@@ -133,7 +133,7 @@ export default function JoinMeetingForm() {
               className="mt-3 space-y-3"
               aria-busy={busy}
             >
-              <label htmlFor={`${id}-input`} className="block">
+              <label htmlFor={`${id}-input`} className="block text-sm font-medium text-[var(--color-dashboard-text-primary)]">
                 Meeting link or ID
               </label>
               <input
@@ -153,23 +153,23 @@ export default function JoinMeetingForm() {
                 placeholder="Paste a meeting link or enter a meeting ID"
                 aria-invalid={Boolean(error)}
                 aria-describedby={`${id}-help${error ? ` ${id}-error` : ""}`}
-                className="block w-full min-w-0 rounded border p-3"
+                className="mt-2 block h-12 w-full min-w-0 rounded-xl border border-[var(--color-dashboard-border)] bg-[var(--color-dashboard-input)] px-4 text-[var(--color-dashboard-text-primary)] outline-none placeholder:text-[var(--color-dashboard-text-secondary)] focus:border-[var(--color-dashboard-teal-primary)] focus:ring-2 focus:ring-[var(--color-dashboard-teal-primary)]/25"
               />
-              <p id={`${id}-help`} className="text-sm text-slate-300">
+              <p id={`${id}-help`} className="text-sm text-[var(--color-dashboard-text-secondary)]">
                 Paste the full invite link, its /meeting/ path, or the meeting
                 ID from the link.
               </p>
               <div className="flex flex-wrap gap-3">
                 <button
                   disabled={busy || Boolean(signIn)}
-                  className="rounded bg-blue-700 p-3 disabled:opacity-50"
+                  className="rounded-xl bg-[var(--color-dashboard-teal-primary)] px-5 py-3 font-semibold text-white transition hover:bg-[var(--color-dashboard-teal-hover)] disabled:opacity-50 cursor-pointer"
                 >
                   {busy ? "Checking meeting…" : "Join meeting"}
                 </button>
                 <button
                   type="button"
                   onClick={close}
-                  className="rounded border p-3"
+                  className="rounded-xl border border-[var(--color-dashboard-border)] px-5 py-3 text-[var(--color-dashboard-text-soft)] transition hover:border-[var(--color-dashboard-teal-primary)] hover:text-[var(--color-dashboard-text-primary)] cursor-pointer"
                 >
                   Cancel
                 </button>

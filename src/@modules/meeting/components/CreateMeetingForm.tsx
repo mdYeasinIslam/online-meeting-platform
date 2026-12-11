@@ -27,24 +27,24 @@ export default function CreateMeetingForm() {
     }
   }
   return (
-    <form onSubmit={submit} className="my-6 max-w-lg space-y-3">
-      <label className="block">
+    <form onSubmit={submit} className="w-full max-w-2xl space-y-3">
+      <label className="block text-sm font-medium text-[var(--color-dashboard-text-primary)]">
         Meeting title (optional)
         <input
           disabled={busy}
           name="title"
           maxLength={120}
-          className="mt-2 w-full rounded border p-3"
+          className="mt-2 h-14 w-full rounded-xl border border-[var(--color-dashboard-teal-secondary)]/80 bg-[var(--color-dashboard-input)] px-4 text-[var(--color-dashboard-text-primary)] outline-none placeholder:text-[var(--color-dashboard-text-secondary)] focus:border-[var(--color-dashboard-teal-primary)] focus:ring-2 focus:ring-[var(--color-dashboard-teal-primary)]/25"
           placeholder="Thesis demonstration"
         />
       </label>
       <button
         disabled={busy}
-        className="rounded bg-emerald-700 p-3 disabled:opacity-50 cursor-pointer"
+        className="rounded-xl bg-[var(--color-dashboard-teal-primary)] px-5 py-3 font-semibold text-white transition hover:bg-[var(--color-dashboard-teal-hover)] disabled:opacity-50 cursor-pointer"
       >
         {busy ? "Creating…" : "Create meeting"}
       </button>
-      <p role="alert" className="text-amber-200">
+      <p role="alert" className="text-sm text-amber-200">
         {error}
       </p>
     </form>

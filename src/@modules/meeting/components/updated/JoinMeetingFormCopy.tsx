@@ -1,5 +1,6 @@
 import {
   useId,
+  useEffect,
   useRef,
   useState,
   type FormEvent,
@@ -7,7 +8,7 @@ import {
 } from "react";
 import { parseMeetingInput } from "../../join-input";
 import { api, ApiError } from "@/src/@libs/api/client";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Meeting } from "../../types";
 import useGlobalState from "@/src/@libs/hooks/useGlobalState";
 
@@ -34,19 +35,52 @@ const JoinMeetingFormCopy = ({
 }: JoinMeetingFormCopyProps) => {
   const [email, setEmail] = useState("");
   const router = useRouter();
+  const pathname = usePathname();
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController | null>(null);
+  const destinationPath = useRef<string | null>(null);
 
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [signIn, setSignIn] = useState("");
-  const [,setIsBusy] = useGlobalState<boolean | null>({
+  const [isBusy, setIsBusy] = useGlobalState<boolean | null>({
     key: "isBusy",
     initialValue: false
   });
+
+  // The landing header remains mounted while the App Router changes to the
+  // meeting route. MeetingRoomCopy clears the shared busy flag once the
+  // meeting data is ready; mirror that transition locally so this form cannot
+  // remain stuck on “Checking meeting…”.
+  useEffect(() => {
+    if (!isBusy && request.current) {
+      request.current = null;
+      destinationPath.current = null;
+      setBusy(false);
+    }
+  }, [isBusy]);
+
+  useEffect(() => {
+    // A failed/unexpected route transition must not leave the persistent
+    // landing header locked. The expected meeting route waits for
+    // MeetingRoomCopy to signal that its lookup reached a ready/error state.
+    if (
+      request.current &&
+      destinationPath.current &&
+      pathname !== "/" &&
+      pathname !== destinationPath.current &&
+      !pathname.startsWith("/meeting/")
+    ) {
+      request.current.abort();
+      request.current = null;
+      destinationPath.current = null;
+      setBusy(false);
+      setIsBusy(false);
+    }
+  }, [pathname, setIsBusy]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -63,6 +97,7 @@ const JoinMeetingFormCopy = ({
     const destination = `/meeting/${parsed.roomId}`;
     const controller = new AbortController();
     request.current = controller;
+    destinationPath.current = destination;
     setBusy(true);
     setIsBusy(true);
     try {
