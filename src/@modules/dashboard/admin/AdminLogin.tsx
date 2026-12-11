@@ -31,13 +31,13 @@ export default function AdminLogin() {
     } finally { setPending(false); }
   }
   return (
-    <main className="grid min-h-screen place-items-center bg-slate-950 p-2 md:p-5 text-white">
+    <main className="grid min-h-screen place-items-center bg-[var(--color-dashboard-background)] p-2 md:p-5 text-white">
       <form
         onSubmit={(e) => void submit(e)}
-        className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-4 md:p-8"
+        className="w-full max-w-md rounded-2xl border border-[var(--color-dashboard-border)] bg-[var(--color-dashboard-card)] p-4 md:p-8"
       >
         <h1 className="text-2xl font-bold">Administrator sign in</h1>
-        <p className="mt-2 text-sm text-slate-400">
+        <p className="mt-2 text-sm text-[var(--color-dashboard-text-secondary)]">
           Use an authorized admin account.
         </p>
         {error && (
@@ -58,7 +58,7 @@ export default function AdminLogin() {
             autoComplete="username"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 w-full rounded border border-slate-700 bg-slate-950 p-3"
+            className="mt-1 w-full rounded border border-[var(--color-dashboard-border)] bg-[var(--color-dashboard-background)] p-3"
           />
         </label>
         <label className="mt-4 block text-sm">
@@ -69,7 +69,7 @@ export default function AdminLogin() {
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full rounded border border-slate-700 bg-slate-950 p-3"
+            className="mt-1 w-full rounded border border-[var(--color-dashboard-border)] bg-[var(--color-dashboard-background)] p-3"
           />
         </label>
         <button disabled={pending} aria-busy={pending} className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded bg-blue-600 p-3 font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60">
@@ -78,7 +78,7 @@ export default function AdminLogin() {
         </button>
         <a
           href={`${API_BASE_URL}/admin/auth/google`}
-          className="mt-3 block rounded border border-slate-700 p-3 text-center cursor-pointer"
+          className="mt-3 block rounded border border-[var(--color-dashboard-border)] p-3 text-center cursor-pointer"
         >
           Continue with Google
         </a>

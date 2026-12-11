@@ -72,17 +72,35 @@ function SectionContent({ section }: { section: Section }) {
         : (data?.recordings ?? []);
   async function changePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setPasswordMessage(""); setPasswordError("");
-    if (newPassword.length < 8) { setPasswordError("New password must be at least 8 characters."); return; }
-    if (newPassword !== confirmPassword) { setPasswordError("New passwords do not match."); return; }
+    setPasswordMessage("");
+    setPasswordError("");
+    if (newPassword.length < 8) {
+      setPasswordError("New password must be at least 8 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError("New passwords do not match.");
+      return;
+    }
     setPasswordBusy(true);
     try {
-      await api("/auth/change-password", { method: "POST", body: { currentPassword, newPassword } });
-      setCurrentPassword(""); setNewPassword(""); setConfirmPassword("");
+      await api("/auth/change-password", {
+        method: "POST",
+        body: { currentPassword, newPassword },
+      });
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
       setPasswordMessage("Password updated successfully.");
     } catch (failure) {
-      setPasswordError(failure instanceof Error ? failure.message : "Unable to update password.");
-    } finally { setPasswordBusy(false); }
+      setPasswordError(
+        failure instanceof Error
+          ? failure.message
+          : "Unable to update password.",
+      );
+    } finally {
+      setPasswordBusy(false);
+    }
   }
   return (
     <section className="mx-auto max-w-6xl">
@@ -91,7 +109,7 @@ function SectionContent({ section }: { section: Section }) {
       </h1>
       {section === "recordings" && (
         <Link
-          className="mb-4 inline-block rounded border border-slate-700 px-3 py-2"
+          className="mb-4 inline-block rounded border border-[var(--color-dashboard-border)] px-3 py-2"
           href="/dashboard#recordings"
         >
           Manage playback, downloads and deletion
@@ -104,7 +122,7 @@ function SectionContent({ section }: { section: Section }) {
           onChange={(e) =>
             setQuery((q) => withFilters(q, { type: e.target.value }))
           }
-          className="rounded border border-slate-700 bg-slate-900 p-2"
+          className="rounded border border-[var(--color-dashboard-border)] bg-[var(--color-dashboard-card)] p-2"
         >
           <option value="hosted">Hosted meetings</option>
           <option value="attended">Attended meetings</option>
@@ -118,28 +136,82 @@ function SectionContent({ section }: { section: Section }) {
       />
       {section === "profile" && user && (
         <>
-        <dl className="max-w-xl divide-y divide-slate-700 rounded-xl border border-slate-700 bg-slate-900 px-4">
-          {[
-            ["Name", user.displayName],
-            ["Email", user.email],
-            ["Account ID", user.id],
-          ].map(([label, value]) => (
-            <div key={label} className="flex justify-between gap-4 py-4">
-              <dt className="text-slate-400">{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
-        <form onSubmit={(event) => void changePassword(event)} className="mt-8 max-w-xl rounded-xl border border-slate-700 bg-slate-900 p-5">
-          <h2 className="text-xl font-semibold">Change Password</h2>
-          <p className="mt-1 text-sm text-slate-400">Use at least 8 characters for your new password.</p>
-          {passwordError && <p role="alert" className="mt-4 text-red-300">{passwordError}</p>}
-          {passwordMessage && <p role="status" className="mt-4 text-emerald-300">{passwordMessage}</p>}
-          <label className="mt-4 block text-sm">Current Password<input required type="password" autoComplete="current-password" value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} className="mt-1 w-full rounded border border-slate-700 bg-slate-950 p-3" /></label>
-          <label className="mt-4 block text-sm">New Password<input required minLength={8} type="password" autoComplete="new-password" value={newPassword} onChange={event => setNewPassword(event.target.value)} className="mt-1 w-full rounded border border-slate-700 bg-slate-950 p-3" /></label>
-          <label className="mt-4 block text-sm">Confirm New Password<input required minLength={8} type="password" autoComplete="new-password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} className="mt-1 w-full rounded border border-slate-700 bg-slate-950 p-3" /></label>
-          <button disabled={passwordBusy} aria-busy={passwordBusy} className="mt-5 inline-flex items-center gap-2 rounded bg-indigo-600 px-4 py-2 font-semibold disabled:opacity-60">{passwordBusy && <BaseLoader color="#fff" size={18} label="Updating" />}{passwordBusy ? "Updating…" : "Update password"}</button>
-        </form>
+          <dl className="max-w-xl divide-y divide-[var(--color-dashboard-divider)] rounded-xl border border-[var(--color-dashboard-border)] bg-[var(--color-dashboard-card)] px-4">
+            {[
+              ["Name", user.displayName],
+              ["Email", user.email],
+              ["Account ID", user.id],
+            ].map(([label, value]) => (
+              <div key={label} className="flex justify-between gap-4 py-4">
+                <dt className="text-[var(--color-dashboard-text-secondary)]">{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <form
+            onSubmit={(event) => void changePassword(event)}
+            className="mt-8 max-w-xl rounded-xl border border-[var(--color-dashboard-border)] bg-[var(--color-dashboard-card)] p-5"
+          >
+            <h2 className="text-xl font-semibold">Change Password</h2>
+            <p className="mt-1 text-sm text-[var(--color-dashboard-text-secondary)]">
+              Use at least 8 characters for your new password.
+            </p>
+            {passwordError && (
+              <p role="alert" className="mt-4 text-red-300">
+                {passwordError}
+              </p>
+            )}
+            {passwordMessage && (
+              <p role="status" className="mt-4 text-emerald-300">
+                {passwordMessage}
+              </p>
+            )}
+            <label className="mt-4 block text-sm">
+              Current Password
+              <input
+                required
+                type="password"
+                autoComplete="current-password"
+                value={currentPassword}
+                onChange={(event) => setCurrentPassword(event.target.value)}
+                className="mt-1 w-full rounded border border-[var(--color-dashboard-border)] bg-[var(--color-dashboard-background)] p-3"
+              />
+            </label>
+            <label className="mt-4 block text-sm">
+              New Password
+              <input
+                required
+                minLength={8}
+                type="password"
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(event) => setNewPassword(event.target.value)}
+                className="mt-1 w-full rounded border border-[var(--color-dashboard-border)] bg-[var(--color-dashboard-background)] p-3"
+              />
+            </label>
+            <label className="mt-4 block text-sm">
+              Confirm New Password
+              <input
+                required
+                minLength={8}
+                type="password"
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+                className="mt-1 w-full rounded border border-[var(--color-dashboard-border)] bg-[var(--color-dashboard-background)] p-3"
+              />
+            </label>
+            <button
+              disabled={passwordBusy}
+              aria-busy={passwordBusy}
+              className="mt-5 inline-flex items-center gap-2 rounded bg-indigo-600 px-4 py-2 font-semibold disabled:opacity-60"
+            >
+              {passwordBusy && (
+                <BaseLoader color="#fff" size={18} label="Updating" />
+              )}
+              {passwordBusy ? "Updating…" : "Update password"}
+            </button>
+          </form>
         </>
       )}
       {data && section === "overview" && (
@@ -148,9 +220,9 @@ function SectionContent({ section }: { section: Section }) {
             {Object.entries(data.counts ?? {}).map(([name, value]) => (
               <article
                 key={name}
-                className="rounded-xl border border-slate-700 bg-slate-900 p-4"
+                className="rounded-xl border border-[var(--color-dashboard-border)] bg-[var(--color-dashboard-card)] p-4"
               >
-                <p className="text-sm capitalize text-slate-400">
+                <p className="text-sm capitalize text-[var(--color-dashboard-text-secondary)]">
                   {name === "participants"
                     ? "Observed participants"
                     : name.replace(/[A-Z]/g, " $&")}
@@ -161,7 +233,7 @@ function SectionContent({ section }: { section: Section }) {
               </article>
             ))}
           </div>
-          <p className="mt-3 text-sm text-slate-400">
+          <p className="mt-3 text-sm text-[var(--color-dashboard-text-secondary)]">
             Attendance history reflects recorded connections. Historical
             coverage is unknown.
           </p>
@@ -218,9 +290,9 @@ function SectionContent({ section }: { section: Section }) {
 }
 function Rows({ rows, columns }: { rows: Row[]; columns: [string, string][] }) {
   return (
-    <div className="mt-4 overflow-x-auto rounded-xl border border-slate-700">
+    <div className="mt-4 overflow-x-auto rounded-xl border border-[var(--color-dashboard-border)]">
       <table className="w-full text-left text-sm">
-        <thead className="bg-slate-900 text-slate-400">
+        <thead className="bg-[var(--color-dashboard-card)] text-[var(--color-dashboard-text-secondary)]">
           <tr>
             {columns.map(([, label]) => (
               <th key={label} className="px-4 py-3 font-medium">
@@ -233,7 +305,7 @@ function Rows({ rows, columns }: { rows: Row[]; columns: [string, string][] }) {
           {rows.map((row, index) => (
             <tr
               key={String(row.id ?? row.roomId ?? index)}
-              className="border-t border-slate-800"
+              className="border-t border-[var(--color-dashboard-border)]"
             >
               {columns.map(([key]) => (
                 <td key={key} className="px-4 py-3">
@@ -255,7 +327,7 @@ function Rows({ rows, columns }: { rows: Row[]; columns: [string, string][] }) {
           ))}
           {rows.length === 0 && (
             <tr>
-              <td colSpan={columns.length} className="px-4 py-5 text-slate-400">
+              <td colSpan={columns.length} className="px-4 py-5 text-[var(--color-dashboard-text-secondary)]">
                 No records yet.
               </td>
             </tr>

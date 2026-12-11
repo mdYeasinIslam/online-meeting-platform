@@ -61,9 +61,17 @@ export async function meetingApprovalRequestCopy<T>(
 }
 
 export function savedJoinRequestCopy(roomId: string) {
+  const key = `meeting-join:${roomId}`;
   try {
-    const value = sessionStorage.getItem(`meeting-join:${roomId}`);
-    return value
+    const sessionValue = sessionStorage.getItem(key);
+    let persistentValue: string | null = null;
+    try {
+      persistentValue = localStorage.getItem(key);
+    } catch {
+      // Some privacy modes deny persistent storage; the active-tab copy still works.
+    }
+    const value = sessionValue ?? persistentValue;
+    const parsed = value
       ? (JSON.parse(value) as {
           id: string;
           secret?: string;
@@ -71,6 +79,16 @@ export function savedJoinRequestCopy(roomId: string) {
           participantType: "guest" | "authenticated";
         })
       : null;
+    // Keep the active-tab copy for existing callers, while localStorage lets
+    // an approved guest recover after closing and reopening the tab.
+    if (!sessionValue && parsed?.participantType === "guest") {
+      try {
+        sessionStorage.setItem(key, JSON.stringify(parsed));
+      } catch {
+        // Continue with the persistent copy when session storage is unavailable.
+      }
+    }
+    return parsed;
   } catch {
     return null;
   }
@@ -84,8 +102,22 @@ export function saveJoinRequestCopy(
     participantType: "guest" | "authenticated";
   },
 ) {
-  sessionStorage.setItem(`meeting-join:${roomId}`, JSON.stringify(value));
+  const key = `meeting-join:${roomId}`;
+  sessionStorage.setItem(key, JSON.stringify(value));
+  try {
+    if (value.participantType === "guest")
+      localStorage.setItem(key, JSON.stringify(value));
+    else localStorage.removeItem(key);
+  } catch {
+    // The server session remains the fallback when persistent storage is blocked.
+  }
 }
 export function clearJoinRequestCopy(roomId: string) {
-  sessionStorage.removeItem(`meeting-join:${roomId}`);
+  const key = `meeting-join:${roomId}`;
+  sessionStorage.removeItem(key);
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Nothing else is required when persistent storage is unavailable.
+  }
 }
