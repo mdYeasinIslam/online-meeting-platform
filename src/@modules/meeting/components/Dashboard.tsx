@@ -131,14 +131,14 @@ export default function Dashboard() {
           <button
             type="button"
             aria-label="Notifications"
-            className="rounded-lg p-2 text-(--color-dashboard-text-secondary) hover:bg-(--color-dashboard-card) hover:text-(--color-dashboard-text-primary)"
+            className="rounded-lg p-2 text-(--color-dashboard-text-secondary) hover:bg-(--color-dashboard-card) hover:text-(--color-dashboard-text-primary) cursor-pointer"
           >
             <Bell size={19} />
           </button>
           <button
             type="button"
             aria-label="Help"
-            className="rounded-lg p-2 text-(--color-dashboard-text-secondary) hover:bg-(--color-dashboard-card) hover:text-(--color-dashboard-text-primary)"
+            className="rounded-lg p-2 text-(--color-dashboard-text-secondary) hover:bg-(--color-dashboard-card) hover:text-(--color-dashboard-text-primary) cursor-pointer"
           >
             <HelpCircle size={19} />
           </button>
@@ -225,7 +225,7 @@ export default function Dashboard() {
                         recordingBusy === item.id || item.status !== "completed"
                       }
                       onClick={() => void recordingAction(item.id, "watch")}
-                      className="rounded-lg border border-(--color-dashboard-border) px-3 py-1.5 text-(--color-dashboard-text-soft) hover:border-(--color-dashboard-teal-primary) disabled:opacity-50"
+                      className="rounded-lg border border-(--color-dashboard-border) px-3 py-1.5 text-(--color-dashboard-text-soft) hover:border-(--color-dashboard-teal-primary) cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Watch
                     </button>
@@ -234,7 +234,7 @@ export default function Dashboard() {
                         recordingBusy === item.id || item.status !== "completed"
                       }
                       onClick={() => void recordingAction(item.id, "download")}
-                      className="rounded-lg border border-(--color-dashboard-border) px-3 py-1.5 text-(--color-dashboard-text-soft) hover:border-(--color-dashboard-teal-primary) disabled:opacity-50"
+                      className="rounded-lg border border-(--color-dashboard-border) px-3 py-1.5 text-(--color-dashboard-text-soft) hover:border-(--color-dashboard-teal-primary) cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Download
                     </button>
@@ -246,7 +246,7 @@ export default function Dashboard() {
                         item.status === "processing"
                       }
                       onClick={() => void recordingAction(item.id, "delete")}
-                      className="rounded-lg border border-red-700 px-3 py-1.5 text-red-200 disabled:opacity-50"
+                      className="rounded-lg border border-red-700 px-3 py-1.5 text-red-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Delete
                     </button>
@@ -300,7 +300,7 @@ export default function Dashboard() {
           <div role="alert" className="my-4">
             <p className="text-red-200">{error}</p>
             <button
-              className="mt-3 rounded-lg border border-(--color-dashboard-border) px-3 py-2"
+              className="mt-3 rounded-lg border border-(--color-dashboard-border) px-3 py-2 cursor-pointer"
               onClick={() => {
                 setError("");
                 setData(null);
@@ -364,7 +364,7 @@ export default function Dashboard() {
                     setData(null);
                     setPage((value) => value - 1);
                   }}
-                  className="rounded-lg border border-transparent px-3 py-2 text-(--color-dashboard-text-secondary) hover:border-(--color-dashboard-border) disabled:opacity-40"
+                  className="rounded-lg border border-transparent px-3 py-2 text-(--color-dashboard-text-secondary) hover:border-(--color-dashboard-border) cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Previous
                 </button>
@@ -377,7 +377,7 @@ export default function Dashboard() {
                     setData(null);
                     setPage((value) => value + 1);
                   }}
-                  className="rounded-lg border border-transparent px-3 py-2 text-(--color-dashboard-text-secondary) hover:border-(--color-dashboard-border) disabled:opacity-40"
+                  className="rounded-lg border border-transparent px-3 py-2 text-(--color-dashboard-text-secondary) hover:border-(--color-dashboard-border) cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Next
                 </button>

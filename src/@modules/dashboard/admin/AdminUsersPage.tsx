@@ -19,7 +19,7 @@ export default function AdminUsersPage() {
   return <section><h1 className="text-3xl font-bold">Users</h1><p className="mt-2 text-[var(--color-dashboard-text-secondary)]">Admin access is limited to allowlisted accounts.</p>
     <form className="mt-4 flex flex-wrap gap-3" onSubmit={e => { e.preventDefault(); setQuery(q => withFilters(q, { search: search.trim() })); }}>
       <input aria-label="Search users" placeholder="Name or email" maxLength={100} value={search} onChange={e => setSearch(e.target.value)} className="rounded border border-[var(--color-dashboard-border)] bg-[var(--color-dashboard-card)] p-2"/>
-      <button className="rounded border border-[var(--color-dashboard-border)] px-3 py-2">Search</button>
+      <button className="rounded border border-[var(--color-dashboard-border)] px-3 py-2 cursor-pointer">Search</button>
       <select aria-label="Filter by role" value={query.filters.role ?? ""} onChange={e => setQuery(q => withFilters(q, { role: e.target.value }))} className="rounded border border-[var(--color-dashboard-border)] bg-[var(--color-dashboard-card)] p-2"><option value="">All roles</option><option value="user">User</option><option value="admin">Admin</option></select>
       <select aria-label="Filter by status" value={query.filters.status ?? ""} onChange={e => setQuery(q => withFilters(q, { status: e.target.value }))} className="rounded border border-[var(--color-dashboard-border)] bg-[var(--color-dashboard-card)] p-2"><option value="">All statuses</option><option value="active">Active</option><option value="disabled">Disabled</option></select>
     </form>

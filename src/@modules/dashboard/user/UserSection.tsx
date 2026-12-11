@@ -13,6 +13,7 @@ import {
 } from "../shared/pagination";
 import { useDashboardData } from "../shared/useDashboardData";
 import { BaseLoader } from "@/src/@base/components/BaseLoader";
+import MeetingDetailsModal from "./MeetingDetailsModal";
 
 type Section =
   | "overview"
@@ -40,6 +41,7 @@ function SectionContent({ section }: { section: Section }) {
   const [passwordBusy, setPasswordBusy] = useState(false);
   const [passwordMessage, setPasswordMessage] = useState("");
   const [passwordError, setPasswordError] = useState("");
+  const [selectedMeeting, setSelectedMeeting] = useState<string | null>(null);
   const [query, setQuery] = useState({
     page: 1,
     filters:
@@ -204,7 +206,7 @@ function SectionContent({ section }: { section: Section }) {
             <button
               disabled={passwordBusy}
               aria-busy={passwordBusy}
-              className="mt-5 inline-flex items-center gap-2 rounded bg-indigo-600 px-4 py-2 font-semibold disabled:opacity-60"
+              className="mt-5 inline-flex items-center gap-2 rounded bg-indigo-600 px-4 py-2 font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
             >
               {passwordBusy && (
                 <BaseLoader color="#fff" size={18} label="Updating" />
@@ -251,6 +253,7 @@ function SectionContent({ section }: { section: Section }) {
       {paginated && data && rows.length > 0 && (
         <Rows
           rows={rows}
+          onDetails={section === "meetings" ? row => setSelectedMeeting(String(row.roomId)) : undefined}
           columns={
             section === "meetings"
               ? [
@@ -285,10 +288,11 @@ function SectionContent({ section }: { section: Section }) {
           onPage={(page) => setQuery((q) => ({ ...q, page }))}
         />
       )}
+      {selectedMeeting && <MeetingDetailsModal key={selectedMeeting} roomId={selectedMeeting} onClose={() => setSelectedMeeting(null)} />}
     </section>
   );
 }
-function Rows({ rows, columns }: { rows: Row[]; columns: [string, string][] }) {
+function Rows({ rows, columns, onDetails }: { rows: Row[]; columns: [string, string][]; onDetails?: (row: Row) => void }) {
   return (
     <div className="mt-4 overflow-x-auto rounded-xl border border-[var(--color-dashboard-border)]">
       <table className="w-full text-left text-sm">
@@ -299,6 +303,7 @@ function Rows({ rows, columns }: { rows: Row[]; columns: [string, string][] }) {
                 {label}
               </th>
             ))}
+            {onDetails && <th className="px-4 py-3 font-medium">Actions</th>}
           </tr>
         </thead>
         <tbody>
@@ -323,11 +328,12 @@ function Rows({ rows, columns }: { rows: Row[]; columns: [string, string][] }) {
                         : String(row[key])}
                 </td>
               ))}
+              {onDetails && <td className="px-4 py-3"><button type="button" onClick={() => onDetails(row)} className="rounded-lg border border-[var(--color-dashboard-teal-secondary)] px-3 py-1.5 text-[var(--color-dashboard-success)] transition hover:bg-[var(--color-dashboard-teal-secondary)]/20 cursor-pointer">View details</button></td>}
             </tr>
           ))}
           {rows.length === 0 && (
             <tr>
-              <td colSpan={columns.length} className="px-4 py-5 text-[var(--color-dashboard-text-secondary)]">
+              <td colSpan={columns.length + (onDetails ? 1 : 0)} className="px-4 py-5 text-[var(--color-dashboard-text-secondary)]">
                 No records yet.
               </td>
             </tr>
