@@ -41,7 +41,7 @@ export default function HeroStatusCard({
         minute: "2-digit",
         hour12: true,
       })
-    : "04:03 PM";
+    : "00:00 PM";
 
   const formattedDate = now
     ? `${now.toLocaleDateString("en-US", { weekday: "long" })}. ${now.toLocaleDateString(
