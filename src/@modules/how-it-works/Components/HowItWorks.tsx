@@ -413,7 +413,7 @@ export default function HowItWorksPage() {
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3.5 sm:flex-row sm:gap-4">
             <Link
-              href="/dashboard"
+              href="/dashboard/dashboard"
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-white px-7 py-3.5 text-sm font-semibold text-[#15573c] shadow-sm transition hover:bg-[#f4fbf8] sm:w-auto sm:text-base"
             >
               Go to Dashboard <ArrowRight className="h-4 w-4" />

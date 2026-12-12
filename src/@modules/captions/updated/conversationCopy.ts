@@ -18,3 +18,9 @@ export function projectConversationCopy(events: readonly ConversationEventCopy[]
     captions: events.filter(e => e.kind === "sign").map(e => ({ ...e, id: `${e.participantId}:${e.id}`, source: "sign" as const })),
   };
 }
+/** Merge authenticated live packets with persisted history without showing local echoes twice. */
+export function mergeLiveCaptions(persisted: readonly import("../types").CaptionItem[], live: readonly import("../types").CaptionItem[], limit = 200) {
+  const captions = new Map(persisted.map(caption => [caption.id, caption]));
+  for (const caption of live) if (!captions.has(caption.id)) captions.set(caption.id, caption);
+  return [...captions.values()].sort((a, b) => a.timestamp - b.timestamp).slice(-limit);
+}

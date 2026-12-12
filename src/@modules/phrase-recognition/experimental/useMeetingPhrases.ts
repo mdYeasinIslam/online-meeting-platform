@@ -1,47 +1,98 @@
 "use client";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { LocalVideoTrack } from "livekit-client";
 import { PhraseCamera, type TrackingDiagnostics } from "../camera";
 import type { CaptionSubmission } from "../../captions/types";
 import type { RecognitionControl } from "../../sign-recognition/session-owner";
 import { automaticPhraseModel } from "./automatic-model";
+import type { ModelLoadState } from "./automatic-model";
 import { createHandDetector, type TrackingTiming } from "../../research/hand-tracker";
-import { cachedMeetingModel, MeetingPhraseRuntime } from "./meeting-runtime";
+import { cachedMeetingModel, localMeetingExperiment, MeetingPhraseRuntime, type CaptionDeliveryTiming } from "./meeting-runtime";
+import { importLocalEngine, loadTfjsPhraseEngine, templateEngine, type LocalEngine } from "./local-engine";
 
-export function useMeetingPhrases(track: LocalVideoTrack | undefined, connected: boolean, publish: (caption: CaptionSubmission, current?: () => boolean) => Promise<void>, control: RecognitionControl) {
+const initialLoad: ModelLoadState = { phase: "idle", message: "Waiting for a local meeting", version: "None", timings: null };
+
+export function useMeetingPhrases(track: LocalVideoTrack | undefined, connected: boolean, publish: (caption: CaptionSubmission, current?: () => boolean) => Promise<void | CaptionDeliveryTiming>, control: RecognitionControl) {
   const { enabled, owner, onUnavailable } = control;
+  const localExperiment = localMeetingExperiment();
   const [detectorPhase, setDetectorPhase] = useState("stopped");
-  const modelLoad = useSyncExternalStore(automaticPhraseModel.subscribe, automaticPhraseModel.getSnapshot, automaticPhraseModel.getSnapshot);
-  const modelVersion = modelLoad.version;
-  const [status, setStatus] = useState("Import the private application model in this tab");
+  const [modelLoad, setModelLoad] = useState<ModelLoadState>(initialLoad);
+  const [engine, setEngine] = useState<LocalEngine | null>(null);
+  const engineRef = useRef<LocalEngine | null>(null);
+  const [runtimeStatus, setRuntimeStatus] = useState("");
   const [diagnostics, setDiagnostics] = useState<TrackingDiagnostics | null>(null);
   const [recognition, setRecognition] = useState<ReturnType<MeetingPhraseRuntime["snapshot"]> | null>(null);
   const [initializationMs, setInitializationMs] = useState<number | null>(null);
-  const [quietMs, setQuietMs] = useState(550);
+  const [quietMs, setQuietMs] = useState(300);
   const [trackerStartedAtValue, setTrackerStartedAt] = useState(0);
   const [timings, setTimings] = useState<TrackingTiming[]>([]);
   const [firstHandsMs, setFirstHandsMs] = useState<number | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
   const modelLoading = modelLoad.phase === "loading";
   const publishRef = useRef(publish);
   useEffect(() => { publishRef.current = publish; }, [publish]);
   const usable = connected && !!track && !track.isMuted && track.mediaStreamTrack.readyState === "live";
-  const ready = modelLoad.phase === "ready";
-  useEffect(() => { if (enabled && connected && !ready) void automaticPhraseModel.prepare(); }, [enabled, connected, ready]);
+  const ready = !!engine && modelLoad.phase === "ready";
+
+  const installEngine = useCallback((next: LocalEngine) => {
+    if (engineRef.current !== next) engineRef.current?.dispose();
+    engineRef.current = next;
+    setEngine(next);
+  }, []);
+
+  // Prefer the exported Colab LSTM in local development. If its static files are
+  // absent, retain the existing approved local DTW experience with an explicit
+  // fallback version in diagnostics.
   useEffect(() => {
-    if (!enabled || !usable || !track || !ready) return;
+    if (!localExperiment || !connected) return;
+    let cancelled = false;
+    const startedAt = performance.now();
+    setModelLoad({ ...initialLoad, phase: "loading", message: "Loading colab-v2-lstm…" });
+    void (async () => {
+      try {
+        const next = await loadTfjsPhraseEngine("/phrase-v2-lstm");
+        if (cancelled) { next.dispose(); return; }
+        installEngine(next);
+        setModelLoad({ phase: "ready", message: "colab-v2-lstm ready", version: next.name, timings: { fetchMs: performance.now() - startedAt, integrityMs: 0, validationMs: 0, totalMs: performance.now() - startedAt } });
+      } catch (primaryError) {
+        if (cancelled) return;
+        try {
+          await automaticPhraseModel.prepare();
+          const template = cachedMeetingModel();
+          if (!template) throw new Error("No approved local fallback model is available");
+          if (cancelled) return;
+          const fallback = templateEngine(template);
+          installEngine(fallback);
+          setModelLoad({ phase: "ready", message: `colab-v2-lstm unavailable; using approved DTW fallback (${primaryError instanceof Error ? primaryError.message : "load failed"})`, version: fallback.name, timings: null });
+        } catch (fallbackError) {
+          if (cancelled) return;
+          setModelLoad({ ...initialLoad, phase: "error", message: `LSTM and local fallback unavailable: ${fallbackError instanceof Error ? fallbackError.message : "load failed"}` });
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+      const current = engineRef.current;
+      engineRef.current = null;
+      current?.dispose();
+      setEngine(value => value === current ? null : value);
+    };
+  }, [connected, installEngine, localExperiment, retryCount]);
+
+  useEffect(() => {
+    if (!enabled || !usable || !track || !ready || !engine) return;
     let cancelled = false;
     let camera: PhraseCamera | undefined;
     let runtime: MeetingPhraseRuntime | undefined;
     const active = () => !cancelled && owner.owns("phrase");
     return owner.activate("phrase", {
       async start() {
-        const model = cachedMeetingModel();
-        if (!model) { setStatus("Experimental model unavailable; recognition stopped"); return; }
+        if (engineRef.current !== engine) { setStatusUnavailable(); return; }
         const video = document.createElement("video"); video.muted = true; video.playsInline = true;
-        runtime = new MeetingPhraseRuntime(model, caption => {
+        runtime = new MeetingPhraseRuntime(engine, caption => {
           if (!active() || !connected || track.isMuted || track.mediaStreamTrack.readyState !== "live") return Promise.reject(new Error("Recognition paused"));
           return publishRef.current(caption, active);
-        }, text => { if (active()) { setStatus(text); setRecognition(runtime!.snapshot()); } }, quietMs);
+        }, text => { if (active()) { setRecognition(runtime!.snapshot()); setRuntimeStatus(text); } }, quietMs);
         let diagnosticAt = 0, handsSeen = false;
         const trackerStartedAt = performance.now(); setTrackerStartedAt(trackerStartedAt); setTimings([]); setFirstHandsMs(null);
         camera = new PhraseCamera(video, (frame, time, stats) => {
@@ -49,24 +100,44 @@ export function useMeetingPhrases(track: LocalVideoTrack | undefined, connected:
           if (!handsSeen && stats.acceptedHands) { handsSeen = true; setFirstHandsMs(performance.now() - trackerStartedAt); }
           void runtime!.frame(frame);
           if (time - diagnosticAt > 300) { diagnosticAt = time; setDiagnostics(stats); setRecognition(runtime!.snapshot()); }
-        }, message => { runtime?.stop(); if (active()) { setDetectorPhase("error"); setStatus(message); onUnavailable?.(); } }, { camera: async () => { throw new Error("Meeting recognition must borrow the existing camera"); }, detector: () => createHandDetector(process.env.NEXT_PUBLIC_LOCAL_RECOGNITION_ASSETS === "1" ? "/api/local-recognition-assets/0.4.1675469240/" : undefined), now: () => performance.now() }, undefined, {
+        }, message => { runtime?.stop(); if (active()) { setDetectorPhase("error"); setRuntimeStatus(message); onUnavailable?.(); } }, { camera: async () => { throw new Error("Meeting recognition must borrow the existing camera"); }, detector: () => createHandDetector(process.env.NEXT_PUBLIC_LOCAL_RECOGNITION_ASSETS === "1" ? "/api/local-recognition-assets/0.4.1675469240/" : undefined), now: () => performance.now() }, undefined, {
           attach: element => { track.attach(element); }, detach: element => { track.detach(element); },
           usable: () => active() && !track.isMuted && track.mediaStreamTrack.readyState === "live",
-        }, timing => { if (active()) { setTimings(values => [...values, timing]); if (timing.phase === "first-frame") { setDetectorPhase("running"); setStatus("Listening for complete phrases; captions send automatically"); } } });
-        setDetectorPhase("starting"); setStatus("Loading hand tracker…");
+        }, timing => { if (active()) { setTimings(values => [...values, timing]); if (timing.phase === "first-frame") { setDetectorPhase("running"); setRuntimeStatus(`Listening · ${engine.name}`); } } });
+        setDetectorPhase("starting"); setRuntimeStatus(`Loading hand tracker · ${engine.name}…`);
         try {
           const initializedAt = performance.now(); await camera.start();
           if (active()) setInitializationMs(performance.now() - initializedAt);
         } catch (error) {
           runtime.stop(); await camera.dispose();
-          if (active()) { setDetectorPhase("error"); setStatus(`Camera initialization failed: ${String(error)}`); onUnavailable?.(); }
+          if (active()) { setDetectorPhase("error"); setRuntimeStatus(`Camera initialization failed: ${String(error)}`); onUnavailable?.(); }
         }
       },
       stop() { cancelled = true; runtime?.stop(); void camera?.dispose().catch(() => undefined); },
       async release() { await camera?.dispose(); },
     });
-  }, [enabled, usable, track, connected, quietMs, owner, ready, onUnavailable]);
-  const load = (file: File) => automaticPhraseModel.importFile(file);
+  }, [enabled, usable, track, connected, quietMs, owner, ready, engine, onUnavailable]);
 
-  return { enabled, usable, ready, phase: enabled && usable ? detectorPhase : "stopped", modelVersion, modelLoading, diagnostics, recognition, initializationMs, modelLoad, timings, trackerStartedAt: trackerStartedAtValue, firstHandsMs, retry: () => automaticPhraseModel.prepare(), status: !ready ? modelLoad.message : !enabled && detectorPhase === "error" ? status : enabled && !usable ? "Paused: reconnect or turn on your camera" : !enabled && ready ? "Sign Language Mode ready" : status, load, quietMs, setQuietMs };
+  useEffect(() => () => {
+    engineRef.current?.dispose();
+    engineRef.current = null;
+  }, []);
+
+  // Runtime-only messages stay separate from the model loader's readiness status.
+  function setStatusUnavailable() { setDetectorPhase("error"); setRuntimeStatus("Loaded phrase engine is no longer available"); }
+
+  const load = async (file: File) => {
+    setModelLoad({ ...initialLoad, phase: "loading", message: "Validating imported local model…" });
+    try {
+      const next = await importLocalEngine([file]);
+      installEngine(next);
+      setModelLoad({ ...initialLoad, phase: "ready", message: `${next.name} ready`, version: next.name });
+    } catch (error) {
+      setModelLoad({ ...initialLoad, phase: "error", message: `Model import failed: ${error instanceof Error ? error.message : "unknown error"}` });
+    }
+  };
+  const retry = () => { setEngine(null); setModelLoad(initialLoad); setRetryCount(value => value + 1); };
+  const status = !ready ? modelLoad.message : !enabled && detectorPhase === "error" ? runtimeStatus : enabled && !usable ? "Paused: reconnect or turn on your camera" : !enabled ? `${modelLoad.version} ready` : runtimeStatus || modelLoad.message;
+
+  return { enabled, usable, ready, phase: enabled && usable ? detectorPhase : "stopped", modelVersion: modelLoad.version, modelLoading, diagnostics, recognition, initializationMs, modelLoad, timings, trackerStartedAt: trackerStartedAtValue, firstHandsMs, retry, status, load, quietMs, setQuietMs };
 }

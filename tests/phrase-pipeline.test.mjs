@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, writeFile, readFile, rm, mkdir } from 'node:fs/promises';
-import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import * as tf from '@tensorflow/tfjs';
@@ -10,10 +9,9 @@ import { encodePhraseBundle } from '../src/@modules/research/phrase-training/dat
 import { validatePhraseFeatures } from '../src/@modules/phrase-recognition/preprocess.ts';
 import { auditDataset } from '../scripts/phrase-audit.mts';
 import { prepareData, splitRecordings, hash, validatePrepared } from '../research/phrase/data.ts';
-import { buildModel, DEFAULT_CONFIG, fit, augment, probabilities, trainPrepared } from '../research/phrase/train.ts';
+import { buildModel, DEFAULT_CONFIG, fit, augment, probabilities } from '../research/phrase/train.ts';
 import { calibrate, metrics } from '../research/phrase/metrics.ts';
 import { saveModel, loadModel } from '../research/temporal/model.ts';
-import { PHRASE_VOCABULARY } from '../src/@modules/research/phrase-training/vocabulary.ts';
 
 const row = (index, label, participantId='P001', sessionId='S001') => {
   const s = trainingSample(index, label);
@@ -91,22 +89,4 @@ test('GRU, LSTM and baseline fit/export/reload smoke uses synthetic fixtures onl
     const {DEFAULT_CONFIG:defaults}=await import('../research/phrase/train.ts');
     assert.equal(defaults.augmentation,false);
   }finally{await rm(root,{recursive:true,force:true});}
-});
-test('training refuses unapproved prepared hash before writing a run',async()=>{
-  const root=await mkdtemp(path.join(tmpdir(),'phrase-approval-'));
-  const output=path.resolve('dataset/exports/phrase-v3',`synthetic-smoke-${randomUUID()}`);
-  try{
-    const plan={sourceManifestSha256:'test',validationUnit:'participant',splits:{train:[{participantId:'P001'}],validation:[{participantId:'P002'}],test:[{participantId:'P003'}]}};
-    const groups=Object.fromEntries(['train','validation','test'].map((split,p)=>[split,Array.from({length:7},(_,label)=>row(1+p*7+label,label,`P00${p+1}`))]));
-    const prepared={schemaVersion:1,kind:'bdsl-phrase-prepared-v1',purpose:'synthetic-smoke',preprocessingVersion:'phrase-frame-index-v1',inputShape:[32,128],vocabulary:PHRASE_VOCABULARY,sourceManifestSha256:'test',resolution:null,plan,groups,coverage:{train:Array(7).fill(1),validation:Array(7).fill(1),test:Array(7).fill(1)},warnings:[]};
-    await writeFile(path.join(root,'prepared.json'),JSON.stringify(prepared));
-    await assert.rejects(trainPrepared(path.join(root,'prepared.json'),'public/never',DEFAULT_CONFIG,'not-approved'),/explicitly approved/);
-    await trainPrepared(path.join(root,'prepared.json'),output,{...DEFAULT_CONFIG,architectures:['baseline'],epochs:1},hash(prepared));
-    const complete=JSON.parse(await readFile(path.join(output,'completed.json'),'utf8'));
-    assert.equal(complete.finalTraining,false);
-    assert.equal(complete.purpose,'synthetic-smoke');
-    assert.equal(JSON.parse(await readFile(path.join(output,'parity.json'),'utf8')).trainedToExport.passed,true);
-    assert.equal(JSON.parse(await readFile(path.join(output,'selection.json'),'utf8')).architecture,'baseline');
-    assert.equal(JSON.parse(await readFile(path.join(output,'evaluation.json'),'utf8')).test.samples,7);
-  }finally{await rm(root,{recursive:true,force:true});await rm(output,{recursive:true,force:true});}
 });

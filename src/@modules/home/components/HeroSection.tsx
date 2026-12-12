@@ -41,10 +41,10 @@ const HeroSection = () => {
       <div className="hidden lg:block absolute -right-32 top-10 h-[500px] w-[650px] rounded-full bg-emerald-950/50 blur-3xl" />
       {/* <div className="absolute -bottom-32 left-1/3 h-64 w-64 rounded-full bg-indigo-100/50 blur-3xl" /> */}
 
-      <div className="relative mx-auto grid max-w-[1440px] items-center gap-8 md:gap-16 lg:grid-cols-[1.05fr_0.95fr]">
+      <div className="relative container mx-auto grid  items-center gap-8 md:gap-16 lg:grid-cols-[1.05fr_0.95fr]">
         {/* Left content */}
         <div className="relative z-20">
-          <div className="mb-7 hidden md:inline-flex items-center gap-2 rounded-full bg-blue-100 px-4 py-2 text-xs font-bold text-(--color-primary-500) sm:text-sm">
+          <div className="mb-7 hidden md:inline-flex items-center gap-2 rounded-full bg-blue-100 px-4 py-2 text-xs font-bold text-(--color-primary-900) sm:text-sm">
             <Heart size={17} fill="currentColor" />
             Accessible Meeting for a More Inclusive Bangladesh
           </div>

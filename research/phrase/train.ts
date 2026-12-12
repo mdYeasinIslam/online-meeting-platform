@@ -1,12 +1,14 @@
 import * as tf from "@tensorflow/tfjs";
 import path from "node:path";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { seeded } from "../temporal/config.ts";
 import { saveModel, loadModel } from "../temporal/model.ts";
 import { validatePhraseFeatures } from "../../src/@modules/phrase-recognition/preprocess.ts";
 import { PHRASE_LABELS, PHRASE_LABEL_IDS } from "../../src/@modules/research/phrase-training/vocabulary.ts";
-import { hash, sha256, privateDirectory, readJSON, validatePrepared, writeJSON, type Prepared, type Recording } from "./data.ts";
-import { calibrate, metrics } from "./metrics.ts";
+import { hash, sha256, privateDirectory, readJSON, writeJSON, type Recording } from "./data.ts";
+import { calibrate } from "./metrics.ts";
+import { assertPhase6ApprovalScope, canonicalize, codeIdentity, consumeApprovalNonce, verifyApprovalFile, type Phase6Approval } from "./authorization.ts";
+import { readTrainValidationView } from "./view.ts";
 export type Architecture = "gru" | "lstm" | "baseline";
 export interface TrainingConfig { seed: number; units: number; dropout: number; learningRate: number; batchSize: number; epochs: number; patience: number; minDelta: number; classWeights: boolean; augmentation: boolean; architectures: Architecture[]; }
 export const DEFAULT_CONFIG: TrainingConfig = { seed: 42, units: 16, dropout: 0.2, learningRate: 0.001, batchSize: 8, epochs: 60, patience: 8, minDelta: 0.0001, classWeights: true, augmentation: false, architectures: ["baseline", "gru", "lstm"] };
@@ -77,22 +79,31 @@ export async function fit(model: tf.LayersModel, train: Recording[], validation:
     return { history, bestEpoch, validationLoss: best, classWeights: config.classWeights ? weights : null, originalTrainCount: train.length, perEpochTrainCount: train.length * (config.augmentation ? 2 : 1) };
   } finally { val.x.dispose(); val.y.dispose(); bestWeights.forEach(t => t.dispose()); }
 }
-export async function trainPrepared(preparedFile: string, output: string, config: TrainingConfig, approvedHash: string) {
-  const prepared = validatePrepared(await readJSON(preparedFile) as Prepared), preparedHash = hash(prepared);
-  if (approvedHash !== preparedHash) throw new Error("Final training requires the explicitly approved prepared dataset SHA-256");
+export const TRAINING_IMPLEMENTATION_FILES = ["research/phrase/approval-schema.ts", "research/phrase/authorization.ts", "research/phrase/data.ts", "research/phrase/metrics.ts", "research/phrase/train.ts", "research/phrase/view.ts", "research/temporal/config.ts", "research/temporal/model.ts", "src/@modules/phrase-recognition/preprocess.ts", "src/@modules/research/phrase-training/vocabulary.ts", "package-lock.json"] as const;
+
+export async function trainAuthorizedView(viewDirectory: string, output: string, approvalFile: string) {
+  const loaded = await readTrainValidationView(viewDirectory);
+  const { view } = loaded;
+  if (view.purpose !== "real-recordings") throw new Error("Production training accepts only real-recording views");
+  const config = structuredClone(DEFAULT_CONFIG);
   checkConfig(config);
+  if (hash(config) !== view.trainingConfigSha256) throw new Error("Current training configuration differs from the frozen configuration");
+  const implSha256 = await codeIdentity([...TRAINING_IMPLEMENTATION_FILES]);
+  const approval = await verifyApprovalFile(approvalFile, "BDSL-PHRASE-PHASE6-TRAINING") as Phase6Approval;
+  const resolvedView = path.resolve(viewDirectory), approvedViewPath = path.relative(process.cwd(), resolvedView).split(path.sep).join("/");
+  assertPhase6ApprovalScope(approval, { freezePath: "dataset/exports/phrase-v3/prepared-v2/freeze.json", freezeSha256: view.freezeSha256, viewPath: approvedViewPath, viewManifestSha256: loaded.manifestSha256, viewContentSha256: loaded.viewByteSha256, trainingConfigSha256: hash(config), trainingImplementationSha256: implSha256, outputRunId: path.basename(path.resolve(output)) });
+  await consumeApprovalNonce(approval);
   const directory = await privateDirectory(output);
   await tf.setBackend("cpu"); await tf.ready();
-  await writeJSON(path.join(directory, "prepared.json"), prepared);
-  await writeJSON(path.join(directory, "run.json"), { status: "running", purpose: prepared.purpose, preparedHash, sourceManifestSha256: prepared.sourceManifestSha256, config, node: process.version, tensorflowjs: tf.version.tfjs, packageLockSha256: sha256(await readFile("package-lock.json")), backend: tf.getBackend(), nondeterminism: "Seeded CPU execution; bitwise reproducibility across platforms is not guaranteed.", warnings: prepared.warnings });
+  const runId = path.basename(directory), authorizationSha256 = sha256(canonicalize(approval)), phase6ApprovalFile = path.relative(process.cwd(), path.resolve(approvalFile)).split(path.sep).join("/");
+  await writeJSON(path.join(directory, "run.json"), { schemaVersion: 1, kind: "bdsl-phrase-training-run-v1", runId, status: "running", purpose: view.purpose, viewDirectory: path.relative(process.cwd(), path.resolve(viewDirectory)).split(path.sep).join("/"), preparedHash: view.preparedSha256, trainValidationViewSha256: loaded.viewByteSha256, viewManifestSha256: loaded.manifestSha256, freezeSha256: view.freezeSha256, sourceManifestSha256: view.sourceManifestSha256, trainingConfigSha256: hash(config), trainingImplementationSha256: implSha256, authorizationSha256, phase6ApprovalFile, approvalId: approval.approvalId, keyId: approval.keyId, config, node: process.version, tensorflowjs: tf.version.tfjs, packageLockSha256: sha256(await readFile("package-lock.json")), backend: tf.getBackend(), nondeterminism: "Seeded CPU execution; bitwise reproducibility across platforms is not guaranteed.", warnings: view.warnings });
   const results: { architecture: Architecture; directory: string; fit: Awaited<ReturnType<typeof fit>> }[] = [];
-  // This loop never reads test features or predictions for selection.
   for (const architecture of config.architectures) {
     const model = buildModel(architecture, config), target = path.join(directory, architecture);
     await mkdir(target, { mode: 0o700 });
     try {
-      const result = await fit(model, prepared.groups.train, prepared.groups.validation, config);
-      await writeJSON(path.join(target, "validation-predictions.private.json"), probabilities(model, prepared.groups.validation));
+      const result = await fit(model, view.groups.train, view.groups.validation, config);
+      await writeJSON(path.join(target, "validation-predictions.private.json"), probabilities(model, view.groups.validation));
       await saveModel(model, target); await writeJSON(path.join(target, "training.json"), result);
       results.push({ architecture, directory: target, fit: result });
     } finally { model.optimizer.dispose(); model.dispose(); }
@@ -100,28 +111,25 @@ export async function trainPrepared(preparedFile: string, output: string, config
   results.sort((a, b) => a.fit.validationLoss - b.fit.validationLoss || config.architectures.indexOf(a.architecture) - config.architectures.indexOf(b.architecture));
   const selected = results[0], model = await loadModel(selected.directory);
   try {
-    const validationProbabilities = probabilities(model, prepared.groups.validation);
+    const validationProbabilities = probabilities(model, view.groups.validation);
     const beforeExport = await readJSON(path.join(selected.directory, "validation-predictions.private.json")) as number[][];
     const exportDifference = Math.max(...validationProbabilities.flatMap((r, i) => r.map((n, j) => Math.abs(n - beforeExport[i][j]))));
     if (!Number.isFinite(exportDifference) || exportDifference > 1e-6) throw new Error("Trained model/export probability parity failed");
-    const calibration = calibrate(prepared.groups.validation.map(r => r.label), validationProbabilities);
-    // Selection and threshold are frozen on disk before reading held-out predictions.
+    const calibration = calibrate(view.groups.validation.map(r => r.label), validationProbabilities);
     await writeJSON(path.join(directory, "selection.json"), { architecture: selected.architecture, calibration, criterion: "minimum best validation loss", candidates: results.map(r => ({ architecture: r.architecture, validationLoss: r.fit.validationLoss })) });
-    // Exclusive marker prevents accidental reuse of this run's held-out evaluation.
-    await writeFile(path.join(directory, "test-evaluated.lock"), "one held-out evaluation\n", { flag: "wx", mode: 0o600 });
-    const testProbabilities = probabilities(model, prepared.groups.test);
-    await writeJSON(path.join(directory, "evaluation.json"), { validation: metrics(prepared.groups.validation.map(r => r.label), validationProbabilities, calibration.threshold), test: metrics(prepared.groups.test.map(r => r.label), testProbabilities, calibration.threshold), warnings: prepared.warnings });
     await writeJSON(path.join(selected.directory, "labels.json"), PHRASE_LABELS);
-    await writeJSON(path.join(selected.directory, "comparison.private.json"), { input: prepared.groups.validation.map(r => r.values), expected: beforeExport, tolerance: 1e-6 });
-    await writeJSON(path.join(selected.directory, "inference-contract.json"), { schemaVersion: 1, modelVersion: path.basename(directory), inputShape: [32, 128], outputClasses: 7, preprocessingVersion: prepared.preprocessingVersion, normalization: "already processed per-recording shared geometry; no dataset normalization", featureOrder: ["left.xyz[63]", "right.xyz[63]", "left.present", "right.present"], labelIds: PHRASE_LABEL_IDS, unknownClass: 6, broadcastUnknown: false, calibration, preparedHash, deployable: false, deploymentGate: "Browser parity and continuous-video validation required; no meeting integration in this phase." });
+    await writeJSON(path.join(selected.directory, "comparison.private.json"), { input: view.groups.validation.map(r => r.values), expected: beforeExport, tolerance: 1e-6 });
+    await writeJSON(path.join(selected.directory, "inference-contract.json"), { schemaVersion: 1, modelVersion: runId, inputShape: [32, 128], outputClasses: 7, preprocessingVersion: view.preprocessingVersion, normalization: "already processed per-recording shared geometry; no dataset normalization", featureOrder: ["right.xyz[63]", "left.xyz[63]", "right.present", "left.present"], labelIds: PHRASE_LABEL_IDS, unknownClass: 6, broadcastUnknown: false, calibration, preparedHash: view.preparedSha256, freezeSha256: view.freezeSha256, deployable: false, deploymentGate: "Browser parity and continuous-video validation required; no meeting integration in this phase." });
     const reloaded = await loadModel(selected.directory);
     try {
-      const second = probabilities(reloaded, prepared.groups.validation);
+      const second = probabilities(reloaded, view.groups.validation);
       const maxDifference = Math.max(...second.flatMap((r, i) => r.map((n, j) => Math.abs(n - validationProbabilities[i][j]))));
       if (maxDifference > 1e-6) throw new Error("Export reload parity failed");
       await writeJSON(path.join(directory, "parity.json"), { trainedToExport: { passed: true, maxDifference: exportDifference, tolerance: 1e-6 }, nodeReload: { passed: true, maxDifference, tolerance: 1e-6 }, browser: { status: "pending", deployable: false } });
     } finally { reloaded.dispose(); }
-    await writeJSON(path.join(directory, "completed.json"), { preparedHash, architecture: selected.architecture, purpose: prepared.purpose, finalTraining: prepared.purpose === "real-recordings", deploymentApproved: false, modelSha256: sha256(await readFile(path.join(selected.directory, "model.json"))), weightsSha256: sha256(await readFile(path.join(selected.directory, "weights.bin"))) });
+    const runRecord = await readJSON(path.join(directory, "run.json"));
+    await writeJSON(path.join(directory, "run.json"), { ...runRecord, status: "complete", completedAt: new Date().toISOString() });
+    await writeJSON(path.join(directory, "completed.json"), { schemaVersion: 1, kind: "bdsl-phrase-training-complete-v1", runId, preparedHash: view.preparedSha256, architecture: selected.architecture, purpose: view.purpose, trainingComplete: true, testEvaluated: false, deploymentApproved: false, modelSha256: sha256(await readFile(path.join(selected.directory, "model.json"))), weightsSha256: sha256(await readFile(path.join(selected.directory, "weights.bin"))), inferenceContractSha256: sha256(await readFile(path.join(selected.directory, "inference-contract.json"))), trainingImplementationSha256: implSha256, trainingConfigSha256: hash(config), viewManifestSha256: loaded.manifestSha256, freezeSha256: view.freezeSha256, authorizationSha256, phase6ApprovalFile, approvalId: approval.approvalId });
     return directory;
   } finally { model.dispose(); }
 }

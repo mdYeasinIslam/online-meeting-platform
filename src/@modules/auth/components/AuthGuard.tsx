@@ -16,24 +16,28 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
     console.error(
       typeof error === "string" ? error : "An unknown error occurred.",
     );
-  
-    // return (
-    //   <section className="absolute  p-6">
-    //     <p role="alert">{error}</p>
-    //     <button
-    //       className="mt-4 rounded border p-2"
-    //       onClick={() => void refresh()}
-    //     >
-    //       Retry connection
-    //     </button>
-    //   </section>
-    // );
+
+  // return (
+  //   <section className="absolute  p-6">
+  //     <p role="alert">{error}</p>
+  //     <button
+  //       className="mt-4 rounded border p-2"
+  //       onClick={() => void refresh()}
+  //     >
+  //       Retry connection
+  //     </button>
+  //   </section>
+  // );
   if (status === "loading" || !user)
-    return path.startsWith("/dashboard") ? <DashboardLoadingOverlay label="Checking your session" /> : children;
-    // return (
-    //   <p role="status" className="p-6">
-    //     Checking your session…
-    //   </p>
-    // );
+    return path.startsWith("/dashboard") ? (
+      <DashboardLoadingOverlay label="Checking your session" />
+    ) : (
+      children
+    );
+  // return (
+  //   <p role="status" className="p-6">
+  //     Checking your session…
+  //   </p>
+  // );
   return children;
 }

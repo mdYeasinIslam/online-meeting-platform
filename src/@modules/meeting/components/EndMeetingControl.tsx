@@ -69,7 +69,7 @@ export default function EndMeetingControl({
         cancel.current?.focus();
       }}
     >
-      End meeting for everyone
+      End for everyone
     </button>
   ) : null;
   // Keep the dialog mounted while the connected controls disappear during shutdown.
@@ -91,7 +91,7 @@ export default function EndMeetingControl({
         className="m-auto w-[min(90vw,30rem)] rounded-xl border border-slate-600 bg-slate-900 p-6 text-white backdrop:bg-black/70"
       >
         <h2 id={`${id}-title`} className="text-xl font-bold">
-          End meeting for everyone?
+          End for everyone?
         </h2>
         <p id={`${id}-description`} className="my-4">
           All participants will be disconnected, and this meeting link cannot be

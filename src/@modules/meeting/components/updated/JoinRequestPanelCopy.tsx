@@ -66,7 +66,7 @@ export default function JoinRequestPanelCopy({ roomId }: { roomId: string }) {
   return (
     <section
       aria-label="Waiting room"
-      className="mb-3 rounded-2xl border border-white/10 bg-slate-900/90 p-4"
+      className="mb-3 rounded-2xl border border-white/10 bg-slate-900/90 p-3 md:p-4"
     >
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">Waiting to join</h2>
@@ -84,14 +84,14 @@ export default function JoinRequestPanelCopy({ roomId }: { roomId: string }) {
           New join requests will appear here.
         </p>
       )}
-      <ul className="mt-3 grid gap-2">
+      <ul className="mt-1 lg:mt-2 xl:mt-3 grid gap-2">
         {requests.map((request) => (
           <li
             key={request.id}
-            className="flex items-center justify-between gap-3 rounded-xl bg-white/5 p-3"
+            className="flex items-center justify-between gap-3 rounded-xl bg-white/5 p-2 lg:p-3"
           >
             <div className="min-w-0">
-              <p className="truncate font-medium uppercase">{request.displayName}</p>
+              <p className="truncate max-lg:text-sm font-medium uppercase">{request.displayName}</p>
               <p className="text-xs text-slate-400">
                 {request.participantType === "guest"
                   ? "Guest"
@@ -100,13 +100,13 @@ export default function JoinRequestPanelCopy({ roomId }: { roomId: string }) {
             </div>
             <div className="flex justify-end gap-2">
               <button
-                className="rounded-lg bg-emerald-600 px-3 py-2 text-sm cursor-pointer"
+                className="rounded-lg bg-emerald-600 px-3 py-1 md:py-2 text-sm cursor-pointer"
                 onClick={() => void decide(request.id, "accept")}
               >
                 {isAccepting ? "Accepting…" : "Accept"}
               </button>
               <button
-                className="rounded-lg border border-white/15 px-3 py-2 text-sm cursor-pointer"
+                className="rounded-lg border border-white/15 px-3 py-1 md:py-2 text-sm cursor-pointer"
                 onClick={() => void decide(request.id, "reject")}
               >
                 {isRejecting ? "Rejecting…" : "Reject"}

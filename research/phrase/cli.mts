@@ -2,7 +2,9 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { auditDataset } from "../../scripts/phrase-audit.mts";
 import { hash, prepareData, privateDirectory, readJSON, writeJSON, type Plan, type Resolution } from "./data.ts";
-import { DEFAULT_CONFIG, trainPrepared } from "./train.ts";
+import { DEFAULT_CONFIG, TRAINING_IMPLEMENTATION_FILES, trainAuthorizedView } from "./train.ts";
+import { codeIdentity } from "./authorization.ts";
+import { createTrainValidationView } from "./view.ts";
 
 export async function main(args: string[]) {
   const [command, ...values] = args;
@@ -35,12 +37,27 @@ export async function main(args: string[]) {
     console.info(JSON.stringify({ directory, preparedSha256: hash(prepared), instruction: "Review the manifest and approve this exact prepared hash before train." }, null, 2));
     return;
   }
+  if (command === "view") {
+    const [output] = values;
+    if (!output) throw new Error("view <new-private-versioned-output-directory>");
+    console.info(JSON.stringify(await createTrainValidationView(output), null, 2));
+    return;
+  }
+  if (command === "training-identity") {
+    console.info(JSON.stringify({ config: DEFAULT_CONFIG, trainingConfigSha256: hash(DEFAULT_CONFIG), implementationFiles: TRAINING_IMPLEMENTATION_FILES, trainingImplementationSha256: await codeIdentity([...TRAINING_IMPLEMENTATION_FILES]) }, null, 2));
+    return;
+  }
   if (command === "train") {
-    const [prepared, output, approval, configFile] = values;
-    if (!prepared || !output || !approval) throw new Error("train <prepared.json> <private-versioned-output> <approved-prepared-sha256> [config.json]");
-    if ((await readJSON(prepared)).purpose !== "real-recordings") throw new Error("CLI final training excludes synthetic smoke fixtures");
-    const config = configFile ? { ...DEFAULT_CONFIG, ...await readJSON(configFile) } : DEFAULT_CONFIG;
-    console.info(await trainPrepared(prepared, output, config, approval));
+    const [view, output, approval] = values;
+    if (!view || !output || !approval) throw new Error("train <train-validation-view-directory> <new-private-run-directory> <signed-approval.json>");
+    console.info(await trainAuthorizedView(view, output, approval));
+    return;
+  }
+  if (command === "evaluate") {
+    const [run, approval] = values;
+    if (!run || !approval) throw new Error("evaluate <completed-private-run-directory> <independent-phase7-approval.json>");
+    const { evaluateSelectedModel } = await import("./evaluate-selected.mts");
+    console.info(await evaluateSelectedModel(run, approval));
     return;
   }
   if (command === "compare-browser") {
@@ -49,7 +66,7 @@ export async function main(args: string[]) {
     const { compareBrowser } = await import("./browser.ts");
     console.info(await compareBrowser(directory)); return;
   }
-  throw new Error("Commands: plan [source-directory] | prepare <source> <plan.json> <resolution.json|none> <output> | train <prepared.json> <output> <approved-prepared-sha256> [config.json] | compare-browser <selected-model-directory>");
+  throw new Error("Commands: plan [source-directory] | prepare <source> <plan.json> <resolution.json|none> <output> | view <new-private-output> | training-identity | train <train-validation-view> <new-private-run> <signed-phase6-approval> | evaluate <completed-run> <signed-phase7-approval> | compare-browser <selected-model-directory>");
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   main(process.argv.slice(2)).catch(error => { console.error(error instanceof Error ? error.message : String(error)); process.exitCode = 1; });
