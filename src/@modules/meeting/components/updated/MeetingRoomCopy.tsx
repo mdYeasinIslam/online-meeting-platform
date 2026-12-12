@@ -347,7 +347,7 @@ export default function MeetingRoomCopy({
     if (leavingRef.current) return;
     leavingRef.current = true;
     setLeaving(true);
-    if (await connection.leave()) router.push("/dashboard");
+    if (await connection.leave()) router.push("/dashboard/overview");
     else {
       leavingRef.current = false;
       setLeaving(false);
@@ -477,7 +477,7 @@ export default function MeetingRoomCopy({
     return (
       <section className="p-6">
         <h1>Invalid meeting link</h1>
-        <Link href="/dashboard" className="underline">
+        <Link href="/dashboard/overview" className="underline">
           Return to dashboard
         </Link>
       </section>
@@ -534,7 +534,7 @@ export default function MeetingRoomCopy({
             Retry
           </button>
         )}
-        <Link className="mt-4 block underline" href="/dashboard">
+        <Link className="mt-4 block underline" href="/dashboard/overview">
           Return to dashboard
         </Link>
       </section>
@@ -573,7 +573,7 @@ export default function MeetingRoomCopy({
         </div>
       </header>
       {!connection.room && (
-        <label className="hidden mb-2 flex shrink-0 items-start gap-2 rounded-lg border border-white/10 bg-[#24262d] px-3 py-2 text-xs text-slate-200">
+        <label className="hidden mb-2 shrink-0 items-start gap-2 rounded-lg border border-white/10 bg-[#24262d] px-3 py-2 text-xs text-slate-200">
           <input
             type="checkbox"
             checked={recordingNoticeAcknowledged}
@@ -617,7 +617,7 @@ export default function MeetingRoomCopy({
         </div>
       )}
       {host && (
-        <div className="absolute right-4 top-20 z-30 w-[min(28rem,calc(100vw-2rem))]">
+        <div className="absolute right-4 top-1 z-30 w-[min(28rem,calc(100vw-2rem))]">
           <JoinRequestPanelCopy roomId={roomId} />
         </div>
       )}

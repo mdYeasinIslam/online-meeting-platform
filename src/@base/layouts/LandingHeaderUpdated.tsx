@@ -101,7 +101,7 @@ export default function LandingHeaderUpdated() {
               aria-expanded={isCreateMenuOpen}
               aria-haspopup="menu"
               onClick={createMenuFn}
-              className="max-md:w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-(--color-primary-800) px-4 py-2 font-bold text-white transition hover:-translate-y-0.5 hover:bg-(--color-primary-500) cursor-pointer!"
+              className="max-md:w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-(--color-primary-800) px-4 py-2 font-bold text-white transition hover:-translate-y-0.5 cursor-pointer!"
             >
               <Video size={21} />
               New
@@ -142,7 +142,7 @@ export default function LandingHeaderUpdated() {
                 aria-expanded={isProfileMenuOpen}
                 aria-haspopup="menu"
                 onClick={() => setIsProfileMenuOpen((isOpen) => !isOpen)}
-                className="flex w-6 h-6 md:h-8 md:w-8 items-center justify-center gap-2 rounded-full border bg-(--color-primary-500) cursor-pointer hover:bg-gray-600"
+                className="flex w-6 h-6 md:h-8 md:w-8 items-center justify-center gap-2 rounded-full border bg-(--color-primary-800) cursor-pointer hover:bg-gray-600"
               >
                 <span className="font-bold">
                   {user.displayName.slice(0, 1)}

@@ -71,7 +71,7 @@ function isActive(pathname: string, href: string) {
   return (
     pathname === href ||
     (href !== "/admin" &&
-      href !== "/dashboard" &&
+      href !== "/dashboard/overview" &&
       pathname.startsWith(`${href}/`))
   );
 }

@@ -18,7 +18,7 @@ export interface ContinuousResult { segment: Segment; prediction?: ReturnType<ty
 export class ContinuousPhrasePipeline {
   readonly segmenter: PhraseSegmenter;
   private engine: PhrasePredictor;
-  constructor(engine: PhrasePredictor, quietMs = 550) { this.engine = engine; this.segmenter = new PhraseSegmenter(quietMs); }
+  constructor(engine: PhrasePredictor, quietMs = 300) { this.engine = engine; this.segmenter = new PhraseSegmenter(quietMs); }
   push(frame: PhraseFrame): ContinuousResult | null {
     const segment = this.segmenter.push(frame);
     if (!segment) return null;
