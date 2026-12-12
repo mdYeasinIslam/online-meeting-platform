@@ -78,7 +78,7 @@ export default function MeetingRoom({ roomId }: { roomId: string }) {
     return (
       <section className="p-6">
         <h1>Invalid meeting link</h1>
-        <Link href="/dashboard" className="underline">
+        <Link href="/dashboard/overview" className="underline">
           Return to dashboard
         </Link>
       </section>
@@ -134,7 +134,7 @@ export default function MeetingRoom({ roomId }: { roomId: string }) {
             Retry
           </button>
         )}
-        <Link className="mt-4 block underline" href="/dashboard">
+        <Link className="mt-4 block underline" href="/dashboard/overview">
           Return to dashboard
         </Link>
       </section>

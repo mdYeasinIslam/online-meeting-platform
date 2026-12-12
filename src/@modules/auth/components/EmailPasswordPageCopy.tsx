@@ -84,11 +84,11 @@ export default function EmailPasswordPageCopy({
 
   return (
     <div className="min-h-screen grid items-center justify-center ">
-      <div className="mx-auto w-full max-w-sm dark:bg-[linear-gradient(135deg,#183c36_0%,#1c2530_45%,#1a202c_100%)] px-6 py-12 sm:px-6 border border-(--color-primary-800) sm:rounded-xl">
+      <div className="mx-auto w-full max-w-sm bg-white dark:bg-[linear-gradient(135deg,#183c36_0%,#1c2530_45%,#1a202c_100%)] px-6 py-12 sm:px-6 border border-(--color-primary-800) sm:rounded-xl">
         {/* Brand Header[#375353] */}
         <Link
           href="/"
-          className="inline-flex items-center gap-2.5 rounded-lg font-semibold text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:text-white hover:underline"
+          className="inline-flex items-center gap-2.5 rounded-lg font-semibold text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-teal-600  dark:text-white hover:underline"
         >
           <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-(--color-primary-500) text-white shadow-xs">
             <HandMetal className="h-6 w-6" aria-hidden="true" />
@@ -100,20 +100,6 @@ export default function EmailPasswordPageCopy({
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
           {register ? "Create an account" : "Sign in to your account"}
         </h1>
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 ">
-          {register ? "Already have an account?" : "New to Let's Talk BdSL?"}{" "}
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              setRegister(!register);
-              setError("");
-            }}
-            className="font-medium text-white/90 underline-offset-4 hover:underline disabled:opacity-50 dark:text- cursor-pointer"
-          >
-            {register ? "Sign in" : "Create an account"}
-          </button>
-        </p>
 
         {/* Google OAuth Provider */}
         {google && (
@@ -249,6 +235,44 @@ export default function EmailPasswordPageCopy({
             </div>
           </div>
 
+          {/* Ready-made demo accounts */}
+          <div
+            className="mt-3 flex justify-center gap-3"
+            aria-label="Ready-made demo accounts"
+          >
+            {[
+              { email: "test1@gmail.com", password: "aassddff" },
+              { email: "test2@gmail.com", password: "aassddff" },
+              { email: "test3@gmail.com", password: "aassddff" },
+              { email: "test4@gmail.com", password: "aassddff" },
+            ].map((account, index) => (
+              <button
+                key={account.email}
+                type="button"
+                disabled={busy}
+                aria-label={`Fill demo account ${index + 1}`}
+                title={account.email}
+                onClick={(event) => {
+                  const form = event.currentTarget.closest("form");
+                  if (!form) return;
+
+                  const emailInput = form.elements.namedItem(
+                    "email",
+                  ) as HTMLInputElement | null;
+                  const passwordInput = form.elements.namedItem(
+                    "password",
+                  ) as HTMLInputElement | null;
+                  if (emailInput) emailInput.value = account.email;
+                  if (passwordInput) passwordInput.value = account.password;
+                  setShowPassword(false);
+                }}
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-teal-600 bg-white text-sm font-semibold text-teal-700 shadow-xs outline-none transition-colors hover:bg-teal-50 focus-visible:ring-2 focus-visible:ring-teal-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-teal-500 dark:bg-slate-900 dark:text-teal-300 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                {index + 1}
+              </button>
+            ))}
+          </div>
+
           {/* Submit Button */}
           <button
             type="submit"
@@ -259,7 +283,20 @@ export default function EmailPasswordPageCopy({
             {busy ? "Please wait…" : register ? "Create account" : "Sign in"}
           </button>
         </form>
-
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 ">
+          {register ? "Already have an account?" : "New to Let's Talk BdSL?"}{" "}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setRegister(!register);
+              setError("");
+            }}
+            className="font-medium text-white/90 underline-offset-4 hover:underline disabled:opacity-50 dark:text- cursor-pointer"
+          >
+            {register ? "Sign in" : "Create an account"}
+          </button>
+        </p>
         {/* Contextual Footer Note */}
         <p className="mt-6 text-center text-xs text-slate-500 dark:text-slate-400">
           Sign in to create or join a Bangla Sign Language accessible meeting.

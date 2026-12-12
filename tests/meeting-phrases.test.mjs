@@ -30,9 +30,9 @@ test('runtime limits rapid intentional repeats; no unbounded queue',async()=>{
  const sent=[];const r=new MeetingPhraseRuntime(model(),async c=>{sent.push(c);},()=>{});
  for(let n=0;n<8;n++)for(const f of sequence)await r.frame({...f,timestamp:f.timestamp+n*6000});assert.equal(sent.length,5);
 });
-test('450ms boundary is opt-in comparison and legacy default remains 550ms',()=>{
+test('300ms boundary is the default and 450ms remains selectable',()=>{
  function ended(ms){const seg=new PhraseSegmenter(ms);const events=sequence.flatMap(f=>{const e=seg.push(f);return e?[e]:[];});return events[0].endedAt;}
- assert.ok(ended(450)<ended(550));assert.throws(()=>new PhraseSegmenter(100));
+ assert.ok(ended(300)<ended(450));assert.throws(()=>new PhraseSegmenter(100));
  assert.equal(localMeetingExperiment(),false);assert.throws(()=>cacheMeetingModel(model()),/approved/);
 });
 test('feature gate requires development, explicit flag, and localhost; production is disabled even with flag',()=>{
@@ -44,9 +44,17 @@ test('feature gate requires development, explicit flag, and localhost; productio
  process.env.NEXT_PUBLIC_EXPERIMENTAL_MEETING_SIGNS='1';window.location.hostname='example.com';assert.equal(localMeetingExperiment(),false);
  }finally{for(const [key,value]of [['NODE_ENV',previous.node],['NEXT_PUBLIC_EXPERIMENTAL_MEETING_SIGNS',previous.flag]]){if(value===undefined)delete process.env[key];else process.env[key]=value;}if(previous.window===undefined)delete globalThis.window;else globalThis.window=previous.window;}
 });
-test('an in-flight publication never queues another event or retries after stop',async()=>{
- let resolve;const sent=[];const r=new MeetingPhraseRuntime(model(),c=>{sent.push(c);return new Promise(done=>{resolve=done;});},()=>{});
- const pending=[];for(const f of sequence)pending.push(r.frame(f));
+test('slow publication is serialized without blocking later phrase capture',async()=>{
+ let resolveFirst,resolveSecond;const sent=[];const secondDelivered=new Promise(done=>{resolveSecond=done;});
+ const r=new MeetingPhraseRuntime(model(),c=>{sent.push(c);if(sent.length===1)return new Promise(done=>{resolveFirst=done;});resolveSecond();return Promise.resolve();},()=>{});
+ for(const f of sequence)await r.frame(f);assert.equal(sent.length,1);
  for(const f of sequence)await r.frame({...f,timestamp:f.timestamp+6000});assert.equal(sent.length,1);
- r.stop();resolve();await Promise.all(pending);assert.equal(sent.length,1);
+ resolveFirst();await secondDelivered;assert.equal(sent.length,2);assert.notEqual(sent[0].id,sent[1].id);
+ r.stop();
+});
+test('rejected predictions expose exact top confidence and margin',async()=>{
+ const statuses=[];const candidate={predict:()=>({label:5,bangla:'শুভ অপরাহ্ণ',accepted:false,reason:'Below live threshold',confidence:.54,margin:.11,distance:.46,scores:[],latencyMs:1})};
+ const r=new MeetingPhraseRuntime(candidate,async()=>{},value=>statuses.push(value));
+ for(const f of sequence)await r.frame(f);
+ assert.ok(statuses.some(value=>/Top: শুভ অপরাহ্ণ \(54%, margin 0\.11\) — Below live threshold/.test(value)));
 });

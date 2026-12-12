@@ -21,9 +21,9 @@ export function frameMotion(previous: PhraseFrame | undefined, current: PhraseFr
  * A new movement after a pause can emit the same label intentionally. */
 export class PhraseSegmenter {
   private readonly quietMs: number;
-  constructor(quietMs = 550) {
+  constructor(quietMs = 300) {
     this.quietMs = quietMs;
-    if (quietMs < 300 || quietMs > 600) throw new Error("End evidence must be 300–600 ms");
+    if (quietMs < 200 || quietMs > 600) throw new Error("End evidence must be 200–600 ms");
   }
   state: SegmentState = "waiting";
   motion = 0; reason = "Waiting for hand movement";
@@ -37,17 +37,17 @@ export class PhraseSegmenter {
     if (this.previous && frame.timestamp - this.previous.timestamp > 350) { this.reset(); this.reason = "Capture gap: sequence discarded"; }
     const hasHands = frame.hands.some(Boolean);
     this.motion = frameMotion(this.previous, frame); this.previous = frame;
-    const active = hasHands && this.motion > 0.65;
+    const active = hasHands && this.motion > 0.45;
     this.preRoll.push(frame); this.preRoll = this.preRoll.filter(f => frame.timestamp - f.timestamp <= 350);
     if (this.state === "rearming") {
-      if (!active) { if (!this.quietSince) this.quietSince = frame.timestamp; if (frame.timestamp - this.quietSince >= 250) { this.state = "waiting"; this.onset = 0; } }
+      if (!active) { if (!this.quietSince) this.quietSince = frame.timestamp; if (frame.timestamp - this.quietSince >= 120) { this.state = "waiting"; this.onset = 0; } }
       else this.quietSince = 0;
       return null;
     }
     if (this.state === "waiting") {
       if (!active) { this.onset = 0; this.reason = hasHands ? "Idle hands: no caption" : "No hands: no caption"; return null; }
       if (!this.onset) this.onset = frame.timestamp;
-      if (frame.timestamp - this.onset < 120) return null;
+      if (frame.timestamp - this.onset < 80) return null;
       this.frames = [...this.preRoll]; this.lastMotion = frame.timestamp; this.activeFrames = 1; this.state = "capturing"; this.reason = "Capturing movement";
       return null;
     }
@@ -60,7 +60,7 @@ export class PhraseSegmenter {
       // Trim missing-hand tail, retaining a brief natural hand hold for classification.
       const frames = this.frames.filter(f => f.timestamp <= this.lastMotion + 200 && f.timestamp >= this.frames[0].timestamp);
       this.frames = []; this.state = "rearming"; this.quietSince = frame.timestamp;
-      if (duration < 850 || this.activeFrames < 4 || frames.length < 8) { this.reason = "Movement too short; ignored"; return null; }
+      if (duration < 450 || this.activeFrames < 4 || frames.length < 8) { this.reason = "Movement too short; ignored"; return null; }
       this.reason = "Movement complete; waiting for a fresh movement";
       return { id: ++this.serial, frames, endedAt: frame.timestamp, lastMotionAt: this.lastMotion, reason: "motion-ended" };
     }

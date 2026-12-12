@@ -13,6 +13,7 @@ import { InlineLoading } from "@/src/@modules/dashboard/shared/DashboardLoading"
 import Pagination from "@/src/@modules/dashboard/shared/Pagination";
 import type { PageMetadata } from "@/src/@modules/dashboard/shared/pagination";
 import { Bell, CalendarDays, HelpCircle, Search, Video } from "lucide-react";
+import JoinMeetingFormCopy from "./updated/JoinMeetingFormCopy";
 type RecordingItem = {
   id: string;
   title: string;
@@ -125,7 +126,7 @@ export default function Dashboard() {
             <input
               aria-label="Search meetings and recordings"
               placeholder="Search meetings, recordings…"
-              className="h-11 w-64 rounded-xl border border-(--color-dashboard-border) bg-(--color-dashboard-input) pl-10 pr-4 text-sm text-(--color-dashboard-text-primary) outline-none placeholder:text-(--color-dashboard-text-muted) focus:border-(--color-dashboard-teal-primary) focus:ring-2 focus:ring-(--color-dashboard-teal-primary)/20"
+              className="h-11 w-64 rounded-xl border border-(--color-dashboard-border) bg-(--color-dashboard-input) pl-10 pr-4 text-sm text-(--color-dashboard-text-primary) outline-none placeholder:text-(--color-dashboard-text-muted) focus:border-(--color-primary-500) focus:ring-2 focus:ring-(--color-primary-500)/20"
             />
           </label>
           <button
@@ -155,7 +156,7 @@ export default function Dashboard() {
       </header>
 
       <section
-        className="relative mb-8 overflow-hidden rounded-2xl border border-(--color-dashboard-teal-secondary)/70 bg-(--color-dashboard-form) p-6 shadow-[inset_0_3px_0_var(--color-dashboard-teal-primary)] sm:p-8"
+        className="relative mb-8 overflow-hidden rounded-2xl border border-(--color-dashboard-teal-secondary)/70 bg-(--color-dashboard-form) p-6 shadow-[inset_0_3px_0_var(--color-primary-500)] sm:p-8"
         aria-label="Create or join a meeting"
       >
         <div className="max-w-3xl">
@@ -167,7 +168,7 @@ export default function Dashboard() {
           </p>
           <div className="flex flex-wrap items-end gap-4">
             <CreateMeetingForm />
-            <JoinMeetingForm />
+            <JoinMeetingForm/>
           </div>
         </div>
       </section>
@@ -178,7 +179,7 @@ export default function Dashboard() {
         aria-label="Recordings"
       >
         <div className="flex items-center gap-4">
-          <span className="flex size-12 items-center justify-center rounded-xl border border-(--color-dashboard-teal-secondary)/60 bg-(--color-dashboard-teal-primary)/10 text-(--color-dashboard-success)">
+          <span className="flex size-12 items-center justify-center rounded-xl border border-(--color-dashboard-teal-secondary)/60 bg-(--color-primary-500)/10 text-(--color-dashboard-success)">
             <Video size={22} />
           </span>
           <h2 className="text-2xl font-semibold text-(--color-dashboard-text-primary)">
@@ -225,7 +226,7 @@ export default function Dashboard() {
                         recordingBusy === item.id || item.status !== "completed"
                       }
                       onClick={() => void recordingAction(item.id, "watch")}
-                      className="rounded-lg border border-(--color-dashboard-border) px-3 py-1.5 text-(--color-dashboard-text-soft) hover:border-(--color-dashboard-teal-primary) cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                      className="rounded-lg border border-(--color-dashboard-border) px-3 py-1.5 text-(--color-dashboard-text-soft) hover:border-(--color-primary-500) cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Watch
                     </button>
@@ -234,7 +235,7 @@ export default function Dashboard() {
                         recordingBusy === item.id || item.status !== "completed"
                       }
                       onClick={() => void recordingAction(item.id, "download")}
-                      className="rounded-lg border border-(--color-dashboard-border) px-3 py-1.5 text-(--color-dashboard-text-soft) hover:border-(--color-dashboard-teal-primary) cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                      className="rounded-lg border border-(--color-dashboard-border) px-3 py-1.5 text-(--color-dashboard-text-soft) hover:border-(--color-primary-500) cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Download
                     </button>
@@ -289,7 +290,7 @@ export default function Dashboard() {
         aria-label="Meetings you host"
       >
         <div className="mb-6 flex items-center gap-4">
-          <span className="flex size-12 items-center justify-center rounded-xl border border-(--color-dashboard-teal-secondary)/60 bg-(--color-dashboard-teal-primary)/10 text-(--color-dashboard-success)">
+          <span className="flex size-12 items-center justify-center rounded-xl border border-(--color-dashboard-teal-secondary)/60 bg-(--color-primary-500)/10 text-(--color-dashboard-success)">
             <CalendarDays size={22} />
           </span>
           <h2 className="text-2xl font-semibold text-(--color-dashboard-text-primary)">
@@ -326,14 +327,14 @@ export default function Dashboard() {
               </p>
             )}
             <ul className="my-6 space-y-3">
-              {data.meetings?.slice(0,5).map((meeting) => (
+              {data.meetings?.slice(0, 5).map((meeting) => (
                 <li
                   key={meeting.roomId}
                   className="flex flex-wrap justify-between gap-4 rounded-xl border border-(--color-dashboard-border) bg-(--color-dashboard-input) p-4"
                 >
                   <div>
                     <Link
-                      className="font-semibold text-(--color-dashboard-text-primary) underline decoration-(--color-dashboard-teal-primary) decoration-2 underline-offset-4"
+                      className="font-semibold text-(--color-dashboard-text-primary) underline decoration-(--color-primary-500) decoration-2 underline-offset-4"
                       href={`/dashboard/meetings`}
                       // href={`/meeting/${meeting.roomId}`}
                     >

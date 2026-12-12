@@ -161,7 +161,7 @@ export default function MeetingSidebarCopy({
       )}
       <aside
         aria-label="Meeting chat and sign messages"
-        className={`${open ? "flex translate-x-0" : "hidden translate-x-full"} fixed bottom-24 right-0 top-0 z-30 w-full flex-col border-l border-white/10 bg-[#17191f] shadow-2xl transition-transform duration-200 sm:w-[min(100vw,25rem)] lg:static lg:bottom-auto lg:top-auto lg:z-10 lg:h-full lg:w-96 lg:shrink-0 lg:rounded-2xl lg:border lg:shadow-lg ${open ? "lg:flex" : "lg:hidden"}`}
+        className={`${open ? "flex translate-x-0" : "hidden translate-x-full"} fixed bottom-24 right-0 top-0 z-30 w-full flex-col border-l border-white/10 bg-[#17191f] shadow-2xl transition-transform duration-200 sm:w-[min(100vw,25rem)] lg:static lg:bottom-auto lg:top-auto lg:z-10 h-full lg:h-full lg:w-96 lg:shrink-0 lg:rounded-2xl lg:border lg:shadow-lg ${open ? "lg:flex" : "lg:hidden"}`}
       >
         <header className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3">
           <h2 className="font-semibold">
@@ -444,7 +444,7 @@ export default function MeetingSidebarCopy({
                 </form>
               </>
             ) : (
-              <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+              <div className="flex min-h-0 flex-1 flex-col justify-between overflow-y-auto">
                 <CaptionPanelCopy
                   captions={captions}
                   localParticipantId={localParticipantId}

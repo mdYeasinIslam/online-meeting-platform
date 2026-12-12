@@ -1,25 +1,18 @@
 // Post-selection reporting only. Never fits a model or changes selection/calibration.
-import assert from "node:assert/strict";
 import { readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import * as tf from "@tensorflow/tfjs";
 import { loadModel } from "../temporal/model.ts";
-import { hash, readJSON, validatePrepared, writeJSON, type Prepared, type Recording } from "./data.ts";
+import { readJSON, writeJSON } from "./data.ts";
 import { metrics } from "./metrics.ts";
 import { probabilities } from "./train.ts";
-import { PHRASE_LABEL_IDS, PHRASE_LABELS } from "../../src/@modules/research/phrase-training/vocabulary.ts";
+import { readTrainValidationView } from "./view.ts";
 
 export function latencySummary(times: number[]) {
   if (!times.length || times.some(t => !Number.isFinite(t) || t < 0)) throw new Error("Invalid timings");
   const sorted = [...times].sort((a, b) => a - b);
   return { iterations: times.length, meanMs: times.reduce((a, b) => a + b, 0) / times.length, medianMs: sorted[Math.floor(sorted.length / 2)], p95Ms: sorted[Math.ceil(sorted.length * 0.95) - 1], minMs: sorted[0], maxMs: sorted[sorted.length - 1] };
-}
-function records(rows: Recording[], output: number[][], threshold: number) {
-  return rows.map((r, i) => {
-    const predicted = output[i].indexOf(Math.max(...output[i]));
-    return { id: r.id, participantId: r.participantId, sessionId: r.sessionId, source: r.source, truth: r.label, truthLabelId: PHRASE_LABEL_IDS[r.label], predicted, predictedLabelId: PHRASE_LABEL_IDS[predicted], confidence: output[i][predicted], correct: predicted === r.label, accepted: predicted !== 6 && output[i][predicted] >= threshold, probabilities: output[i] };
-  });
 }
 type History = { epoch: number; loss: number; validationLoss: number }[];
 function lossFigure(histories: { architecture: string; bestEpoch: number; history: History }[]) {
@@ -33,37 +26,27 @@ function lossFigure(histories: { architecture: string; bestEpoch: number; histor
 }
 export async function reportRun(directory: string) {
   const resolved = path.resolve(directory);
-  if (!resolved.startsWith(path.resolve("dataset/exports/phrase-v3") + path.sep)) throw new Error("Reporting is restricted to private phrase exports");
+  if (!resolved.startsWith(path.resolve("dataset/exports/phrase-v3") + path.sep) || resolved === path.resolve("dataset/exports/phrase-v3/run-v1") || resolved.startsWith(path.resolve("dataset/exports/phrase-v3/run-v1") + path.sep)) throw new Error("Training/validation reporting is restricted to new private phrase runs");
   const completed = await readJSON(path.join(directory, "completed.json"));
   const selection = await readJSON(path.join(directory, "selection.json"));
-  const evaluation = await readJSON(path.join(directory, "evaluation.json"));
   const run = await readJSON(path.join(directory, "run.json"));
-  const p = validatePrepared(await readJSON(path.join(directory, "prepared.json")) as Prepared);
-  assert.equal(hash(p), completed.preparedHash);
-  assert.equal(selection.architecture, completed.architecture);
-  assert.equal(selection.candidates[0].architecture, completed.architecture);
-  assert.ok(selection.candidates.every((c: { validationLoss: number }) => c.validationLoss >= selection.candidates[0].validationLoss));
+  const { view } = await readTrainValidationView(run.viewDirectory, run.viewManifestSha256);
+  if (view.preparedSha256 !== completed.preparedHash || run.purpose !== "real-recordings" || completed.testEvaluated !== false) throw new Error("Run/view training identity mismatch");
+  if (selection.architecture !== completed.architecture || selection.candidates[0].architecture !== completed.architecture || !selection.candidates.every((c: { validationLoss: number }) => c.validationLoss >= selection.candidates[0].validationLoss)) throw new Error("Selection is not validation-first");
   const threshold = selection.calibration.threshold;
   await tf.setBackend("cpu"); await tf.ready();
   const candidates = [], histories = [];
-  let selectedTestRecords: ReturnType<typeof records> = [], performanceReport;
+  let performanceReport;
   for (const architecture of run.config.architectures as string[]) {
     const target = path.join(directory, architecture), model = await loadModel(target);
     try {
       const training = await readJSON(path.join(target, "training.json")) as { history: History; bestEpoch: number; validationLoss: number };
-      const trainOutput = probabilities(model, p.groups.train), validationOutput = probabilities(model, p.groups.validation);
-      const train = metrics(p.groups.train.map(r => r.label), trainOutput, threshold), validation = metrics(p.groups.validation.map(r => r.label), validationOutput, threshold);
+      const trainOutput = probabilities(model, view.groups.train), validationOutput = probabilities(model, view.groups.validation);
+      const train = metrics(view.groups.train.map(r => r.label), trainOutput, threshold), validation = metrics(view.groups.validation.map(r => r.label), validationOutput, threshold);
       candidates.push({ architecture, selected: architecture === selection.architecture, bestEpoch: training.bestEpoch, epochsRun: training.history.length, parameters: model.countParams(), modelJsonBytes: (await stat(path.join(target, "model.json"))).size, weightsBytes: (await stat(path.join(target, "weights.bin"))).size, selectionValidationLoss: training.validationLoss, train, validation });
       histories.push({ architecture, ...training });
       if (architecture === selection.architecture) {
-        // Only the already-selected, exported model is read on test, to recover
-        // per-record details the original aggregate-only evaluator did not save.
-        // Verify identical frozen results; never compare other candidates on test.
-        const testOutput = probabilities(model, p.groups.test);
-        assert.deepEqual(metrics(p.groups.test.map(r => r.label), testOutput, threshold), evaluation.test);
-        assert.deepEqual(validation, evaluation.validation);
-        selectedTestRecords = records(p.groups.test, testOutput, threshold);
-        const tensor = tf.tensor3d([p.groups.validation[0].values], [1, 32, 128]);
+        const tensor = tf.tensor3d([view.groups.validation[0].values], [1, 32, 128]);
         const single = () => tf.tidy(() => (model.predict(tensor) as tf.Tensor).dataSync());
         try {
           for (let i = 0; i < 10; i++) single();
@@ -74,9 +57,8 @@ export async function reportRun(directory: string) {
       }
     } finally { model.dispose(); }
   }
-  const report = { preparedSha256: completed.preparedHash, selection, candidates, selectedTest: evaluation.test, testCorrect: selectedTestRecords.filter(r => r.correct).length, testIncorrect: selectedTestRecords.filter(r => !r.correct).length, testAccepted: selectedTestRecords.filter(r => r.accepted).length, testCorrectAccepted: selectedTestRecords.filter(r => r.accepted && r.correct).length, testIncorrectAccepted: selectedTestRecords.filter(r => r.accepted && !r.correct).length, testRejected: selectedTestRecords.filter(r => !r.accepted).length, performance: performanceReport, labelIds: PHRASE_LABEL_IDS, labels: PHRASE_LABELS, metricScope: "Train/validation metrics are inference-mode, unweighted cross entropy on restored best checkpoints. Epoch train loss is class-weighted and includes dropout. Accuracy histories were not retained by the frozen trainer; no epoch accuracy curve is reconstructed.", testDisclosure: "Per-record selected-model test predictions reproduce the existing aggregate exactly; no alternative candidate test prediction or retuning performed.", warnings: p.warnings };
+  const report = { preparedSha256: completed.preparedHash, selection, candidates, performance: performanceReport, metricScope: "Training and validation metrics only. Epoch train loss is class-weighted and includes dropout. Accuracy histories were not retained by the trainer; no epoch accuracy curve is reconstructed.", testEvaluation: "Not accessed or reported by this Phase 6 report.", warnings: view.warnings };
   await writeJSON(path.join(directory, "analysis.json"), report);
-  await writeJSON(path.join(directory, "test-predictions.private.json"), selectedTestRecords);
   await writeFile(path.join(directory, "loss-curves.svg"), lossFigure(histories), { mode: 0o600 });
   await writeFile(path.join(directory, "epoch-losses.csv"), "architecture,epoch,weighted_training_loss,validation_loss\n" + histories.flatMap(h => h.history.map(r => [h.architecture, r.epoch, r.loss, r.validationLoss].join(","))).join("\n") + "\n", { mode: 0o600 });
   return report;
