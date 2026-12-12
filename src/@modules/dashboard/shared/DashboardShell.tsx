@@ -2,20 +2,22 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Activity,
-  BackpackIcon,
   CalendarDays,
   FileVideo,
   LayoutDashboard,
   LogOut,
+  Menu,
   Settings,
   UserRound,
   Users,
   Video,
+  X,
 } from "lucide-react";
 import { FaBackward } from "react-icons/fa6";
+import { cn } from "@/src/@libs/utils/cn";
 
 export type DashboardNavItem = {
   label: string;
@@ -50,7 +52,6 @@ export const adminNavigation: DashboardNavItem[] = [
 ];
 
 export const userNavigation: DashboardNavItem[] = [
-  { label: "Home", href: "/dashboard", icon: icons.home },
   { label: "Overview", href: "/dashboard/overview", icon: icons.overview },
   { label: "Meetings", href: "/dashboard/meetings", icon: icons.meetings },
   {
@@ -78,10 +79,7 @@ function isActive(pathname: string, href: string) {
 function Navigation({ items }: { items: DashboardNavItem[] }) {
   const pathname = usePathname();
   return (
-    <nav
-      aria-label="Dashboard navigation"
-      className="grid grid-cols-2 gap-2 md:grid-cols-1"
-    >
+    <nav aria-label="Dashboard navigation" className="grid grid-cols-1 gap-2">
       {items.map(({ label, href, icon: Icon }) => {
         const active = isActive(pathname, href);
         return (
@@ -130,44 +128,116 @@ export default function DashboardShell({
   navigation: DashboardNavItem[];
   admin?: boolean;
 }) {
+  const [showMenu, setShowMenu] = useState(false);
+  const pathname = usePathname();
+
+  // route change hole menu bondho
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setShowMenu(false);
+  }, [pathname]);
+
+  // menu khola thakle body scroll lock (mobile/tablet)
+  useEffect(() => {
+    document.body.style.overflow = showMenu ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [showMenu]);
+
   return (
-    <div className="min-h-screen bg-(--color-primary-900) text-[var(--color-dashboard-text-primary)] md:flex">
-      <aside className="w-full shrink-0 border-b border-[var(--color-dashboard-border)] bg-[var(--color-dashboard-background)] p-4 sm:p-5 md:min-h-screen md:w-64 md:border-b-0 md:border-r">
-        <div className="flex items-center justify-between gap-3 md:block">
-          <Link
-            href={admin ? "/admin" : "/dashboard"}
-            className="inline-flex items-center gap-2 text-lg font-bold tracking-tight text-slate-50"
-          >
-            <span className="flex size-8 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-300">
-              <Video size={17} aria-hidden="true" />
+    <div className="relative min-h-screen bg-(--color-primary-900) text-(--color-dashboard-text-primary) lg:flex">
+      {/* Toggle button: lg er niche-e dekhabe */}
+      <button
+        type="button"
+        aria-label={showMenu ? "Close menu" : "Open menu"}
+        aria-expanded={showMenu}
+        onClick={() => setShowMenu((prev) => !prev)}
+        className="fixed top-3 right-4 z-[60] flex size-10 items-center justify-center rounded-lg border border-(--color-dashboard-border) bg-(--color-dashboard-background) text-slate-200 transition-colors hover:bg-(--color-dashboard-input) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 lg:hidden"
+      >
+        <span className="relative size-5">
+          <Menu
+            size={20}
+            className={cn(
+              "absolute inset-0 transition-all duration-300",
+              showMenu ? "rotate-90 opacity-0" : "rotate-0 opacity-100",
+            )}
+          />
+          <X
+            size={20}
+            className={cn(
+              "absolute inset-0 transition-all duration-300",
+              showMenu ? "rotate-0 opacity-100" : "-rotate-90 opacity-0",
+            )}
+          />
+        </span>
+      </button>
+
+      {/* Backdrop: lg er niche-e, menu khola thakle */}
+      <div
+        aria-hidden="true"
+        onClick={() => setShowMenu(false)}
+        className={cn(
+          "fixed inset-0 z-40 bg-black/50 backdrop-blur-sm transition-opacity duration-300 lg:hidden",
+          showMenu
+            ? "pointer-events-auto opacity-100"
+            : "pointer-events-none opacity-0",
+        )}
+      />
+
+      {/* Sidebar */}
+      <aside
+        className={cn(
+          // base (mobile/tablet): fixed drawer
+          "fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col overflow-y-auto border-r border-(--color-dashboard-border) bg-(--color-dashboard-background) p-4 transition-transform duration-300 ease-in-out",
+          // lg+: normal static sidebar, shobshomoy visible
+          "lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 lg:p-5",
+          showMenu ? "translate-x-0" : "-translate-x-full",
+        )}
+      >
+        <div className="flex items-center justify-between gap-3">
+          {/* mobile/tablet-e toggle button-er jonno jayga rakha */}
+          <div className="">
+            <Link
+              href={admin ? "/admin" : "/dashboard/overview"}
+              className="inline-flex items-center gap-2 text-lg font-bold tracking-tight text-slate-50"
+            >
+              <span className="flex size-8 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-300">
+                <Video size={17} aria-hidden="true" />
+              </span>
+              {title}
+            </Link>
+            <span className="mt-2 hidden text-xs uppercase tracking-[0.18em] text-(--color-dashboard-text-muted) lg:block">
+              {admin ? "Administration" : "Let's Talk"}
             </span>
-            {title}
-          </Link>
-          <span className="hidden text-xs uppercase tracking-[0.18em] text-[var(--color-dashboard-text-muted)] md:mt-2 md:block">
-            {admin ? "Administration" : "Workspace"}
-          </span>
+          </div>
         </div>
-        <div className="mt-5 md:mt-8">
+
+        <div className="mt-6 lg:mt-8">
           <Navigation items={navigation} />
         </div>
+
         {account && (
-          <div className="mt-6 border-t border-[var(--color-dashboard-border)] pt-4 text-sm md:mt-8">
-            <p className="truncate text-[var(--color-dashboard-text-secondary)]" title={account}>
+          <div className="mt-auto border-t border-(--color-dashboard-border) pt-4 text-sm">
+            <p
+              className="truncate text-(--color-dashboard-text-secondary)"
+              title={account}
+            >
               {account}
             </p>
             <div className="flex justify-between gap-2">
               {onLogout && (
                 <button
                   onClick={onLogout}
-                  className="w-full mt-3 inline-flex items-center gap-2 rounded-lg border border-[var(--color-dashboard-border)] px-3 py-2 text-slate-200 transition-colors hover:bg-[var(--color-dashboard-input)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 cursor-pointer"
+                  className="mt-3 inline-flex w-full cursor-pointer items-center gap-2 rounded-lg border border-(--color-dashboard-border) px-3 py-2 text-slate-200 transition-colors hover:bg-(--color-dashboard-input) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
                 >
                   <LogOut size={15} aria-hidden="true" />
                   Sign out
                 </button>
               )}
               <Link
-                href={"/"}
-                className="w-full mt-3 inline-flex justify-center items-center gap-2 rounded-lg border border-[var(--color-dashboard-border)] text-center px-3 py-2 text-slate-200 transition-colors hover:bg-[var(--color-dashboard-input)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 cursor-pointer"
+                href="/"
+                className="mt-3 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-(--color-dashboard-border) px-3 py-2 text-center text-slate-200 transition-colors hover:bg-(--color-dashboard-input) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
               >
                 <FaBackward size={15} aria-hidden="true" />
                 Back
@@ -176,7 +246,11 @@ export default function DashboardShell({
           </div>
         )}
       </aside>
-      <main className="min-w-0 flex-1 p-5 md:p-8">{children}</main>
+
+      {/* pt-16: mobile/tablet-e toggle button-er niche content jeno na dhoke */}
+      <main className="min-w-0 flex-1 p-5 pt-16 md:p-8 md:pt-16 lg:pt-8">
+        {children}
+      </main>
     </div>
   );
 }

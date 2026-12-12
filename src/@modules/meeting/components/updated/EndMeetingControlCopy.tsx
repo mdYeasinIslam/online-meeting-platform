@@ -63,8 +63,8 @@ export default function EndMeetingControlCopy({
   const triggerButton = visible ? (
     <button
       ref={trigger}
-      title="End meeting for everyone"
-      aria-label="End meeting for everyone"
+      title="End for everyone"
+      aria-label="End for everyone"
       className="flex items-center justify-center gap-2 rounded-full border border-red-500 bg-red-950 p-3 text-red-100 font-semibold transition-colors hover:bg-red-900 cursor-pointer"
       onClick={() => {
         setError("");
@@ -73,9 +73,9 @@ export default function EndMeetingControlCopy({
       }}
     >
       <Power size={19} aria-hidden="true" />
-      <span className="hidden max-sm:text-sm sm:inline">
-        End meeting for everyone
-      </span>
+      {/* <span className="hidden max-sm:text-sm md:max-lg:text-xs xl:inline">
+        End for everyone
+      </span> */}
     </button>
   ) : null;
   // Keep the dialog mounted while the connected controls disappear during shutdown.
@@ -97,7 +97,7 @@ export default function EndMeetingControlCopy({
         className="m-auto w-[min(90vw,30rem)] rounded-xl border border-slate-600 bg-slate-900 p-6 text-white backdrop:bg-black/70"
       >
         <h2 id={`${id}-title`} className="text-xl font-bold">
-          End meeting for everyone?
+          End for everyone?
         </h2>
         <p id={`${id}-description`} className="my-4">
           All participants will be disconnected, and this meeting link cannot be

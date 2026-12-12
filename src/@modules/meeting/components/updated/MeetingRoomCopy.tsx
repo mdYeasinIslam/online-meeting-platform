@@ -654,13 +654,13 @@ export default function MeetingRoomCopy({
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
                 <button
                   onClick={startAuthenticatedChoice}
-                  className="rounded-xl bg-blue-600 px-4 py-3 font-medium cursor-pointer"
+                  className="rounded-xl bg-(--color-primary-500) hover:bg-(--color-primary-400) px-4 py-3 font-medium cursor-pointer"
                 >
                   Yes, authenticate
                 </button>
                 <button
                   onClick={() => setJoinChoice("guest")}
-                  className="rounded-xl border border-white/20 px-4 py-3 font-medium cursor-pointer"
+                  className="rounded-xl hover:bg-gray-800 border border-white/20 px-4 py-3 font-medium cursor-pointer"
                 >
                   No, continue as guest
                 </button>

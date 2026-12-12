@@ -1,6 +1,5 @@
 import Image from "next/image";
 import Link from "next/link";
-import { FaHand as Hand } from "react-icons/fa6";
 const Footer = () => {
   return (
     <footer className="bg-slate-950 px-5 py-12 text-white sm:px-8 lg:px-12">

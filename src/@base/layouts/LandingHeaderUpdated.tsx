@@ -50,12 +50,12 @@ export default function LandingHeaderUpdated() {
   return (
     <header
       className={cn(
-        "flex lg:flex-wrap items-center justify-between gap-2 md:gap-4 border-b border-slate-700 px-2 py-2 lg:px-6 lg:py-4",
+        "flex lg:flex-wrap items-center justify-between gap-2 lg:gap-4 border-b border-slate-700 px-2 py-2 lg:px-6 lg:py-4",
         pathname === "/auth" || pathname.includes("/dashboard") ? "hidden" : "",
       )}
     >
       {isBusy && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
           <div className="relative z-10 rounded-xl bg-(--color-primary-900) px-6 py-4 text-lg font-semibold text-white shadow-xl">
             <BaseLoader color="#3B9DF8" size={30} duration={1.5} />
             {/* <span> Joining...</span>{" "} */}
@@ -70,11 +70,11 @@ export default function LandingHeaderUpdated() {
           height={60}
           className="max-sm:w-10 max-sm:h-10 rounded-full"
         />
-        <div>
-          <Link href="/" className="text-sm md:text-lg font-bold">
+        <div className="">
+          <Link href="/" className="text-sm md:text-base lg:text-lg font-bold">
             Let's Talk
           </Link>
-          <p className="text-xs md:text-sm text-slate-400">
+          <p className="text-xs lg:text-sm text-slate-400">
             Meet - Communicate - Include
           </p>
         </div>
@@ -128,7 +128,7 @@ export default function LandingHeaderUpdated() {
 
         {/* profile and authentication route */}
         {user ? (
-          <div className="flex items-center gap-2 md:gap-4">
+          <div className="flex items-center gap-2 ;lg:gap-4">
             {/* <Link href="/research/data-collection" className="hover:underline">
               Data collection
             </Link> */}
@@ -151,25 +151,25 @@ export default function LandingHeaderUpdated() {
               {isProfileMenuOpen && (
                 <div
                   role="menu"
-                  className="absolute left-0 pt- z-20  min-w-32 rounded-xl border border-slate-700 bg-slate-900 p-2 shadow-lg"
+                  className="absolute lg:w-40 left-0 pt- z-50 rounded-xl border border-slate-700 bg-(--color-primary-900) p-2 shadow-lg"
                 >
                   <Link
                     href="/profile"
                     role="menuitem"
                     onClick={() => setIsProfileMenuOpen(false)}
-                    className="block rounded-lg px-3 py-2 hover:bg-slate-800"
+                    className="block rounded-lg px-3 py-2 hover:bg-(--color-primary-800)"
                   >
                     Profile
                   </Link>
                   <Link
-                    href="/dashboard"
+                    href="/dashboard/overview"
                     role="menuitem"
                     onClick={() => setIsProfileMenuOpen(false)}
-                    className="block rounded-lg px-3 py-2 hover:bg-slate-800"
+                    className="block rounded-lg px-3 py-2 hover:bg-(--color-primary-800)"
                   >
                     Dashboard
                   </Link>
-                  <Link
+                  {/* <Link
                     href="/sign-demo"
                     className="block rounded-lg px-3 py-2 hover:bg-slate-800"
                   >
@@ -180,14 +180,14 @@ export default function LandingHeaderUpdated() {
                     className="block rounded-lg px-3 py-2 hover:bg-slate-800"
                   >
                     Data collection
-                  </Link>
+                  </Link> */}
                 </div>
               )}
             </div>
             <button
               disabled={busy}
               onClick={signOut}
-              className="rounded-md md:rounded-xl border border-(--color-primary-800) px-2 py-1.5 md:px-4 md:py-2 lg:px-6 lg:py-3 text-sm font-bold  transition hover:bg-(--color-primary-800) cursor-pointer"
+              className="rounded-md md:rounded-xl border border-(--color-primary-800) px-2 py-1.5  md:py-2.5 lg:px-6 lg:py-3 text-sm font-bold  transition hover:bg-(--color-primary-800) cursor-pointer"
             >
               {busy ? "Signing out…" : "Sign Out"}
             </button>
@@ -196,7 +196,7 @@ export default function LandingHeaderUpdated() {
           <>
             <Link
               href="/auth"
-              className="rounded-xl border border-(--color-primary-800) px-6 py-3 text-sm font-bold  transition hover:bg-(--color-primary-800)"
+              className=" rounded-md md:rounded-xl border border-(--color-primary-800) px-2 py-1.5 md:px-4 md:py-2 lg:px-6 lg:py-3 text-sm font-bold  transition hover:bg-(--color-primary-800) cursor-pointer"
             >
               Sign in
             </Link>
