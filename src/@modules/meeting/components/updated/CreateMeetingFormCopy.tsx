@@ -80,7 +80,7 @@ export default function CreateMeetingFormCopy() {
           //   href="/meeting/create"
           role="menuitem"
           onClick={submit}
-          className="w-full block whitespace-nowrap rounded-lg px-4 py-3 font-semibold text-slate-700 transition hover:bg-(--color-primary-400)/20 hover:text-(--color-primary-500) cursor-pointer"
+          className="w-full block whitespace-nowrap rounded-lg px-4 py-3 font-semibold text-slate-700 transition hover:bg-(--color-primary-400)/20 hover:text-(--color-primary-800) cursor-pointer"
         >
          {  busy ? "Creating…" : "Create Instant Meeting"} 
         </button>
@@ -89,7 +89,8 @@ export default function CreateMeetingFormCopy() {
           //   href="/meeting/create?later=true"
           role="menuitem"
           //   onClick={() => setIsCreateMenuOpen(false)}
-          className="w-full block whitespace-nowrap rounded-lg px-4 py-3 font-semibold text-slate-700 transition hover:bg-(--color-primary-400)/20 hover:text-(--color-primary-500) cursor-pointer"
+          className="w-full block whitespace-nowrap rounded-lg px-4 py-3 font-semibold text-slate-700 transition hover:bg-(--color-primary-400)/20 hover:text-(--color-primary-800) cursor-not-allowed"
+          disabled={true}
         >
           Create Meeting for later
         </button>

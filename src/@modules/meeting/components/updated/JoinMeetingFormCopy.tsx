@@ -187,7 +187,7 @@ const JoinMeetingFormCopy = ({
         type="submit"
         //   onClick={()=>setValue('')}
         disabled={busy || Boolean(signIn)}
-        className="absolute top-0 right-0 h-full bg-(--color-primary-400) text-white font-semibold px-3   rounded-md cursor-pointer hover:bg-white hover:text-black transition-all duration-100 ease-in"
+        className="absolute top-0 right-0 h-full bg-(--color-primary-800) text-white font-semibold px-3   rounded-md cursor-pointer hover:bg-white hover:text-black transition-all duration-100 ease-in"
       >
         {/* {buttonLabel} */}
         {busy ? "Checking meeting…" : "Join "}

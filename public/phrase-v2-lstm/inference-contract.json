@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "modelVersion": "colab-v2-lstm",
+  "inputShape": [
+    32,
+    128
+  ],
+  "outputClasses": 7,
+  "preprocessingVersion": "phrase-frame-index-v1",
+  "normalization": "already processed per-recording shared geometry; no dataset normalization",
+  "featureOrder": [
+    "right.xyz[63]",
+    "left.xyz[63]",
+    "right.present",
+    "left.present"
+  ],
+  "labelIds": {
+    "0": "hello",
+    "1": "good_morning",
+    "2": "good_night",
+    "3": "how_are_you",
+    "4": "i_am_fine",
+    "5": "good_afternoon",
+    "6": "unknown"
+  },
+  "unknownClass": 6,
+  "broadcastUnknown": false,
+  "calibration": {
+    "threshold": 0.8,
+    "calibrated": true,
+    "reason": "Validation-calibrated on P004 (62 samples, all 7 classes) in Phase 6."
+  },
+  "viewSha256": "1abbf367df2a341a59787a190499137efba91068e5071160b14df202d25f1edc",
+  "sourceKerasSha256": "540c999a9bb497034ee374c720f37adbb66fadc5f9637e2e23ff28946ce93dcf",
+  "deployable": false,
+  "deploymentGate": "Local meeting testing build (Phase 7 complete); keep 36-class alphabet and run-v1 untouched.",
+  "vocabularyVersion": "bdsl-phrase-v3-pilot-v1",
+  "vocabularyReviewStatus": "provisional",
+  "architecture": "lstm",
+  "inputDtype": "float32",
+  "preprocessingFeatureField": "values",
+  "modelJsonSha256": "bb771fb0d16cab8a75150dfcbfdc5fadb93bde34ff56592353b4282d74a8f109",
+  "weightsBinSha256": "e5d16b8b97bdc9fb47957cd00a08d2bd96d76079b402bef04303039c5c5679e9"
+}

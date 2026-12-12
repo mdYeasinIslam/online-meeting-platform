@@ -4,7 +4,7 @@ import { EventEmitter } from 'node:events';
 import { existsSync, readFileSync } from 'node:fs';
 import { RoomEvent, Track, TrackEvent } from 'livekit-client';
 import { bindCameraSignLifecycleCopy } from '../src/@modules/meeting/components/updated/camera-sign-lifecycleCopy.ts';
-import { mergeConversationCopy, projectConversationCopy } from '../src/@modules/captions/updated/conversationCopy.ts';
+import { mergeConversationCopy, mergeLiveCaptions, projectConversationCopy } from '../src/@modules/captions/updated/conversationCopy.ts';
 import { RecognitionSessionOwner } from '../src/@modules/sign-recognition/session-owner.ts';
 import { MeetingPhraseRuntime } from '../src/@modules/phrase-recognition/experimental/meeting-runtime.ts';
 const event=(n,kind='message',sender='member')=>({id:`event${n}`,sequence:String(n),kind,participantId:sender,participantName:sender,text:`text ${n}`,timestamp:n});
@@ -19,6 +19,12 @@ test('canonical history merges restored/live/local echo in server order, separat
  assert.equal(mergeConversationCopy([],Array.from({length:800},(_,i)=>event(i+1))).length,500);
  assert.deepEqual(mergeConversationCopy([],[]),[]);
  const skewed=mergeConversationCopy([],[{...event(1),timestamp:200},{...event(2),timestamp:100}]);assert.deepEqual(projectConversationCopy(skewed).messages.map(e=>e.id),['event1','event2']);
+});
+test('optimistic LiveKit captions display before persistence and deduplicate when history arrives',()=>{
+ const live={id:'member:caption-uuid',participantId:'member',participantName:'Member',source:'sign',text:'শুভ অপরাহ্ণ',timestamp:10};
+ const persisted={...live,id:'member:caption-uuid'};
+ assert.deepEqual(mergeLiveCaptions([], [live]), [live]);
+ assert.deepEqual(mergeLiveCaptions([persisted], [live]), [persisted]);
 });
 test('camera SDK events synchronously cancel pending sessions and never resume them or acquire/stop media',async()=>{
  const room=new EventEmitter(),track=new EventEmitter(),media=new EventTarget();

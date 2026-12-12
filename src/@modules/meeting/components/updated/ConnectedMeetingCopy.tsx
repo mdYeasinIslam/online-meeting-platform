@@ -135,7 +135,7 @@ export default function ConnectedMeetingCopy({
     owner,
   ]);
   const automatic = mode === "phrase";
-  const composer = useSignComposer(track, connected && !automatic, publish, {
+  const composer = useSignComposer(track, connected && !automatic, async caption => { await publish(caption); }, {
     enabled: enabled && !automatic,
     owner,
   });
@@ -283,7 +283,7 @@ export default function ConnectedMeetingCopy({
           toast.error("The host removed you from the meeting.");
           disableSign();
           void room.disconnect();
-          router.replace("/dashboard");
+          router.replace("/dashboard/overview");
         }
       } catch {
         /* Ignore unrelated room data. */
@@ -370,7 +370,7 @@ export default function ConnectedMeetingCopy({
       <MeetingSidebarCopy
         phraseControls={
           process.env.NODE_ENV === "development" ? (
-            <>
+            <div>
               {!experiment && (
                 <p role="status" className="p-3 text-sm">
                   Static Alphabet selected. Automatic phrases are unavailable on
@@ -378,7 +378,7 @@ export default function ConnectedMeetingCopy({
                 </p>
               )}
               <details
-                className="p-3 text-sm"
+                className="hidden p-3 text-sm"
                 data-testid="meeting-research-controls"
               >
                 <summary>Research controls</summary>
@@ -448,11 +448,12 @@ export default function ConnectedMeetingCopy({
                       {phrases.recognition.publication}
                     </p>
                   )}
+                  <p>Caption persistence: {conversation.persistenceMs === null ? "pending" : `${conversation.persistenceMs.toFixed(1)} ms`}</p>
                 </details>
                 {automatic && (
                   <>
                     <input
-                      aria-label="Import private phrase model"
+                      aria-label="Optional phrase model override"
                       type="file"
                       accept=".json"
                       disabled={enabled || phrases.modelLoading}
@@ -461,6 +462,7 @@ export default function ConnectedMeetingCopy({
                         if (file) void phrases.load(file);
                       }}
                     />
+                    <p className="text-xs">The local meeting loads colab-v2-lstm automatically; this input is an optional private-template override.</p>
                     <label>
                       End evidence{" "}
                       <select
@@ -472,6 +474,7 @@ export default function ConnectedMeetingCopy({
                           phrases.setQuietMs(Number(event.target.value))
                         }
                       >
+                        <option value={300}>300 ms fast live (default)</option>
                         <option value={450}>450 ms experimental</option>
                         <option value={550}>550 ms demo default</option>
                       </select>
@@ -506,7 +509,7 @@ export default function ConnectedMeetingCopy({
                   className="space-y-3 p-4"
                   aria-label="Sign Language Mode"
                 >
-                  <p>
+                  <p className="hidden">
                     Sign Language Mode supports six predefined Bangla phrases.
                   </p>
                   <p role="status">{phrases.status}</p>
@@ -527,7 +530,7 @@ export default function ConnectedMeetingCopy({
                   connected={connected}
                 />
               )}
-            </>
+            </div>
           ) : undefined
         }
         historyError={conversation.historyError}

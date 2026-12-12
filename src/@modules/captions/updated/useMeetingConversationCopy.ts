@@ -5,12 +5,16 @@ import type { CaptionSubmission } from "../types";
 import { LiveKitCaptionTransport } from "../livekit-transport";
 import { LiveKitChatTransportCopy } from "./LiveKitChatTransportCopy";
 import { conversationRequestCopy, type ConversationPageCopy } from "./conversation-clientCopy";
-import { CONVERSATION_VIEW_LIMIT, mergeConversationCopy, projectConversationCopy, type ConversationEventCopy } from "./conversationCopy";
+import { CONVERSATION_VIEW_LIMIT, mergeConversationCopy, mergeLiveCaptions, projectConversationCopy, type ConversationEventCopy } from "./conversationCopy";
+import { appendCaption, CAPTION_HISTORY_LIMIT } from "../feed";
+import type { CaptionItem } from "../types";
 
 /** Mongo events are authoritative; reliable LiveKit packets are immediate sync hints.
  * A bounded incremental poll recovers packets missed during reconnect/disconnect. */
 export function useMeetingConversationCopy(room: Room, roomId: string) {
   const [events, setEvents] = useState<ConversationEventCopy[]>([]);
+  const [liveCaptions, setLiveCaptions] = useState<CaptionItem[]>([]);
+  const [persistenceMs, setPersistenceMs] = useState<number | null>(null);
   const [pending, setPending] = useState(false), [error, setError] = useState("");
   const [historyError, setHistoryError] = useState(""), [hasEarlier, setHasEarlier] = useState(false);
   const session = useRef<{ alive: boolean; controller: AbortController; chat: LiveKitChatTransportCopy; captions: LiveKitCaptionTransport; newest?: string; oldest?: string; sync: () => Promise<void> } | null>(null);
@@ -18,7 +22,7 @@ export function useMeetingConversationCopy(room: Room, roomId: string) {
   useEffect(() => {
     const controller = new AbortController();
     const s = { alive: true, controller, chat: new LiveKitChatTransportCopy(room), captions: new LiveKitCaptionTransport(room), newest: undefined as string | undefined, oldest: undefined as string | undefined, sync: async () => {} };
-    session.current = s; setEvents([]); setHistoryError(""); setHasEarlier(false); retryChat.current = null;
+    session.current = s; setEvents([]); setLiveCaptions([]); setPersistenceMs(null); setHistoryError(""); setHasEarlier(false); retryChat.current = null;
     let loading = false, again = false;
     s.sync = async () => {
       if (!s.alive) return;
@@ -43,7 +47,12 @@ export function useMeetingConversationCopy(room: Room, roomId: string) {
       }
     };
     const unsubChat = s.chat.subscribe(() => { void s.sync(); });
-    const unsubCaptions = s.captions.subscribe(() => { void s.sync(); });
+    const unsubCaptions = s.captions.subscribe(caption => {
+      // LiveKit has already validated the packet and authenticated its sender.
+      // Render it immediately; the database event will replace this optimistic copy.
+      setLiveCaptions(items => appendCaption(items, caption, CAPTION_HISTORY_LIMIT));
+      void s.sync();
+    });
     const reconnect = () => { void s.sync(); };
     room.on(RoomEvent.Reconnected, reconnect);
     const timer = window.setInterval(() => { if (room.state === ConnectionState.Connected) void s.sync(); }, 5000);
@@ -87,11 +96,24 @@ export function useMeetingConversationCopy(room: Room, roomId: string) {
   }, [pending, persist]);
 
   const publish = useCallback(async (caption: CaptionSubmission, current: () => boolean = () => true) => {
-    const { event, s } = await persist({ id: caption.id, kind: "sign", text: caption.text }, current);
-    if (!s.alive || !current()) return;
-    try { await s.captions.publish({ ...caption, timestamp: event.timestamp }); }
-    catch { if (s.alive) setHistoryError("Caption saved. Live delivery is reconnecting; meeting history will synchronize."); }
-  }, [persist]);
+    const s = session.current;
+    if (!s?.alive || room.state !== ConnectionState.Connected || !current()) throw new Error("Reconnect before sending.");
+    const persistenceStartedAt = performance.now();
+    // Persistence retains the same CSRF checks, retry policy and event UUID, but
+    // runs concurrently so database/API latency cannot delay live caption delivery.
+    setPersistenceMs(null);
+    void persist({ id: caption.id, kind: "sign", text: caption.text }, current).then(() => {
+      if (s.alive) setPersistenceMs(performance.now() - persistenceStartedAt);
+    }).catch(failure => {
+      if (s.alive) {
+        setPersistenceMs(performance.now() - persistenceStartedAt);
+        setHistoryError(`Live caption was delivered, but could not be saved to meeting history: ${failure instanceof Error ? failure.message : "persistence failed"}. No duplicate live send was attempted.`);
+      }
+    });
+    const liveKitStartedAt = performance.now();
+    await s.captions.publish(caption);
+    return { persistencePending: true, liveKitMs: performance.now() - liveKitStartedAt };
+  }, [persist, room]);
   const loadEarlier = useCallback(async () => {
     const s = session.current; if (!s?.alive || !s.oldest) return;
     try {
@@ -102,5 +124,6 @@ export function useMeetingConversationCopy(room: Room, roomId: string) {
     } catch (e) { if (s.alive) setHistoryError(e instanceof Error ? e.message : "Earlier history could not load."); }
   }, [roomId]);
   const projection = useMemo(() => projectConversationCopy(events), [events]);
-  return { ...projection, send, publish, pending, error, historyError, retryHistory: () => session.current?.sync(), loadEarlier, hasEarlier: hasEarlier && events.length < CONVERSATION_VIEW_LIMIT };
+  const captions = useMemo(() => mergeLiveCaptions(projection.captions, liveCaptions, CAPTION_HISTORY_LIMIT), [projection.captions, liveCaptions]);
+  return { ...projection, captions, persistenceMs, send, publish, pending, error, historyError, retryHistory: () => session.current?.sync(), loadEarlier, hasEarlier: hasEarlier && events.length < CONVERSATION_VIEW_LIMIT };
 }

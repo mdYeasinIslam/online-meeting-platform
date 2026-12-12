@@ -436,7 +436,7 @@ export default function PreJoinCopy({
             type="button"
             disabled={joining}
             onClick={() => void handleJoinClick()}
-            className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-(--color-primary-500) px-6 py-3 text- font-semibold text-white shadow-lg shadow-blue-900/30 transition-colors hover:bg-(--color-primary-800) disabled:opacity-50 cursor-pointer"
+            className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-(--color-primary-500) px-6 py-3 text- font-semibold text-white shadow-lg shadow-green-900/30 transition-colors hover:bg-(--color-primary-800) disabled:opacity-50 cursor-pointer"
           >
             {joining && <Loader2 className="h-4 w-4 animate-spin" />}
             {joining ? "Joining meeting…" : "Join Meeting"}

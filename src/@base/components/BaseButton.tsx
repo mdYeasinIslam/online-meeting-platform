@@ -340,7 +340,7 @@ export const BaseAnimatedButton = ({
         // }`}
         className={cn(
           btnClassName,
-          "w-32 px-6 py-3  bg-gradient-to-r from-(--color-primary-800) via-(--color-primary-500) to-(--color-primary-800) text-white font-semibold rounded-lg shadow-lg shadow-pink-500/50 hover:from-(--color-primary-800) hover:via-(--color-primary-800) hover:to-(--color-primary-800) transition-all duration-300 active:scale-90 relative overflow-hidden cursor-pointer",
+          "w-32 px-6 py-3  bg-linear-to-r from-(--color-primary-800)  to-(--color-primary-800) text-white font-semibold rounded-lg shadow-lg shadow-pink-500/50 hover:from-(--color-primary-800) hover:via-(--color-primary-800) hover:to-(--color-primary-800) transition-all duration-300 active:scale-90 relative overflow-hidden cursor-pointer",
           isLoading && "opacity-50 cursor-not-allowed ",
         )}
       >

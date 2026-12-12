@@ -109,7 +109,8 @@ export default function RecordingPanelCopy({
   return (
     <section
       aria-label="Meeting recording"
-      className="mb-2 flex min-h-10 items-center gap-2 rounded-xl border border-white/10 bg-[#24262d] px-3 py-2 text-sm text-slate-100"
+      // className="absolute top-1.5 right-50 mb-2 max-xl:w-fit flex min-h-10 items-center gap-2 rounded-full xl:border border-white/10 xl:bg-[#24262d] px-3 md:py-2 text-sm text-slate-100 z-10"
+      className="absolute top-0 md:top-1.5 right-0 md:right-50 lg:right-50 mb-2 max-xl:w-fit flex min-h-10 items-center gap-2 rounded-full  px-3 md:py-2 text-sm text-slate-100 z-10"
       role="status"
       aria-live="polite"
     >
@@ -119,7 +120,7 @@ export default function RecordingPanelCopy({
           className="h-2.5 w-2.5 rounded-full bg-red-500"
         />
       )}
-      <span>
+      <span className="hidden ">
         {finalizing
           ? "Finalizing recording…"
           : active
@@ -131,7 +132,7 @@ export default function RecordingPanelCopy({
           type="button"
           disabled={pending || recording?.status === "starting"}
           onClick={() => void act(active ? "stop" : "start")}
-          className="rounded-lg border border-white/20 px-3 py-1.5 text-xs hover:bg-white/10 disabled:opacity-40 cursor-pointer"
+          className="rounded-lg border border-white/20 px-2 md:px-3 py-0.5 md:py-1.5 text-xs hover:bg-white/10 disabled:opacity-40 cursor-pointer"
         >
           {pending
             ? "Please wait…"

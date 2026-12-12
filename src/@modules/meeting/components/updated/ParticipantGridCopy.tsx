@@ -47,12 +47,12 @@ export default function ParticipantGridCopy({
       className="flex min-h-0 flex-1 flex-col"
       aria-label="Meeting participants"
     >
-      <div className="absolute top-2 md:top-5  right-2 sm:right-10 flex gap-1 sm:gap-2 shrink-0 items-center justify-between px-1 text-xs text-slate-300">
+      <div className="hidden absolute top-2 md:top-5  right-2 sm:right-10 md:flex gap-1 sm:gap-2 shrink-0 items-center justify-between px-1 text-xs text-slate-300">
         <p role="status">
           {tracks.length} {tracks.length === 1 ? "participant" : "participants"}
         </p>
         <div className="h-3 md:h-4 w-[0.2px] bg-gray-300" />
-        <span>
+        <span className="hidden md:inline">
           {tracks.length > 0 && (
             <p>
               Live <span className="max-sm:hidden">meeting</span>
@@ -62,7 +62,7 @@ export default function ParticipantGridCopy({
       </div>
       <div
         aria-label="Participant video area"
-        className="grid min-h-0 flex-1 grid-cols-1 content-stretch gap-2 overflow-y-auto pb-24 transition-[grid-template-columns,grid-template-rows] duration-300 ease-in-out sm:grid-cols-2 lg:grid-cols-[var(--participant-columns)] lg:grid-rows-[var(--participant-rows)]"
+        className="grid min-h-0 flex-1 grid-cols-1 content-stretch gap-2 overflow-y-auto pb-24 transition-[grid-template-columns,grid-template-rows] duration-300 ease-in-out sm:grid-cols-1 lg:grid-cols-(--participant-columns) lg:grid-rows-(--participant-rows)"
         style={style}
       >
         {tracks.map((track) => (
