@@ -15,7 +15,7 @@ import {
   X,
   MoreVertical,
 } from "lucide-react";
-import type { ChatMessageCopy } from "@/src/@modules/captions/updated/LiveKitChatTransportCopy";
+import type { ConversationDisplayMessageCopy } from "@/src/@modules/captions/updated/conversationCopy";
 import CaptionPanelCopy from "@/src/@modules/captions/updated/CaptionPanelCopy";
 import type { CaptionItem } from "@/src/@modules/captions/types";
 import type { SignComposerState } from "@/src/@modules/sign-recognition/useSignComposer";
@@ -39,6 +39,7 @@ export default function MeetingSidebarCopy({
   chatError,
   chatPending,
   onSendChat,
+  onRetryChat,
   open,
   onOpen,
   onClose,
@@ -54,13 +55,14 @@ export default function MeetingSidebarCopy({
   hasEarlier,
   onLoadEarlier,
 }: {
-  messages: readonly ChatMessageCopy[];
+  messages: readonly ConversationDisplayMessageCopy[];
   captions: readonly CaptionItem[];
   composer: SignComposerState;
   localParticipantId: string;
   chatError: string;
   chatPending: boolean;
   onSendChat: (text: string) => Promise<void>;
+  onRetryChat: (id: string) => Promise<void>;
   open: boolean;
   onOpen: () => void;
   onClose: () => void;
@@ -106,10 +108,10 @@ export default function MeetingSidebarCopy({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const message = text.trim();
-    if (!message || chatPending) return;
+    if (!message) return;
+    setText("");
     try {
       await onSendChat(message);
-      setText("");
       followLatest.current = true;
     } catch {
       // The shared hook exposes the transport error and retains the typed message.
@@ -386,6 +388,7 @@ export default function MeetingSidebarCopy({
                   )}
                   {chronological.map((message) => {
                     const own = message.participantId === localParticipantId;
+                    const transient = message.state;
                     return (
                       <article
                         key={`${message.participantId}:${message.id}`}
@@ -405,6 +408,24 @@ export default function MeetingSidebarCopy({
                         <p className="whitespace-pre-wrap break-words text-sm font-semibold">
                           {message.text}
                         </p>
+                        {transient === "sending" && (
+                          <span className="mt-1 block text-[11px] text-slate-400">Sending…</span>
+                        )}
+                        {transient === "provisional" && (
+                          <span className="mt-1 block text-[11px] text-slate-400">Sending…</span>
+                        )}
+                        {transient === "failed" && (
+                          <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-amber-300">
+                            <span>Could not send</span>
+                            <button
+                              type="button"
+                              className="underline cursor-pointer"
+                              onClick={() => void onRetryChat(message.id)}
+                            >
+                              Retry
+                            </button>
+                          </div>
+                        )}
                       </article>
                     );
                   })}
@@ -431,11 +452,11 @@ export default function MeetingSidebarCopy({
                       type="submit"
                       title="Send message"
                       aria-label="Send message"
-                      disabled={!text.trim() || chatPending || !connected}
+                      disabled={!text.trim() || !connected}
                       className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-(--color-primary-500) hover:bg-(--color-primary-800) disabled:bg-slate-700 disabled:text-slate-500 cursor-pointer transition-colors"
                     >
                       {chatPending ? (
-                        <span className="animate-pulse">…</span>
+                        <Loader2 size={17} className="animate-spin" />
                       ) : (
                         <Send size={17} />
                       )}

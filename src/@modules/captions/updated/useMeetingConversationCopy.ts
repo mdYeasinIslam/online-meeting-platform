@@ -5,7 +5,7 @@ import type { CaptionSubmission } from "../types";
 import { LiveKitCaptionTransport } from "../livekit-transport";
 import { LiveKitChatTransportCopy } from "./LiveKitChatTransportCopy";
 import { conversationRequestCopy, type ConversationPageCopy } from "./conversation-clientCopy";
-import { CONVERSATION_VIEW_LIMIT, mergeConversationCopy, mergeLiveCaptions, projectConversationCopy, type ConversationEventCopy } from "./conversationCopy";
+import { CONVERSATION_VIEW_LIMIT, mergeConversationCopy, mergeConversationMessagesCopy, mergeLiveCaptions, projectConversationCopy, removeConfirmedTransientCopy, type ConversationEventCopy, type ConversationDisplayMessageCopy, type ConversationTransientMessageCopy } from "./conversationCopy";
 import { appendCaption, CAPTION_HISTORY_LIMIT } from "../feed";
 import type { CaptionItem } from "../types";
 
@@ -13,16 +13,25 @@ import type { CaptionItem } from "../types";
  * A bounded incremental poll recovers packets missed during reconnect/disconnect. */
 export function useMeetingConversationCopy(room: Room, roomId: string) {
   const [events, setEvents] = useState<ConversationEventCopy[]>([]);
+  const [pendingMessages, setPendingMessages] = useState<ConversationTransientMessageCopy[]>([]);
+  const [provisionalMessages, setProvisionalMessages] = useState<ConversationTransientMessageCopy[]>([]);
   const [liveCaptions, setLiveCaptions] = useState<CaptionItem[]>([]);
   const [persistenceMs, setPersistenceMs] = useState<number | null>(null);
-  const [pending, setPending] = useState(false), [error, setError] = useState("");
+  const [error, setError] = useState("");
   const [historyError, setHistoryError] = useState(""), [hasEarlier, setHasEarlier] = useState(false);
   const session = useRef<{ alive: boolean; controller: AbortController; chat: LiveKitChatTransportCopy; captions: LiveKitCaptionTransport; newest?: string; oldest?: string; sync: () => Promise<void> } | null>(null);
-  const retryChat = useRef<{ id: string; text: string } | null>(null);
+  const chatPublishQueue = useRef(Promise.resolve());
+  const confirmEvents = useCallback((incoming: readonly ConversationEventCopy[]) => {
+    if (!incoming.length) return;
+    setEvents(current => mergeConversationCopy(current, incoming));
+    setPendingMessages(current => removeConfirmedTransientCopy(current, incoming));
+    setProvisionalMessages(current => removeConfirmedTransientCopy(current, incoming));
+  }, []);
   useEffect(() => {
     const controller = new AbortController();
     const s = { alive: true, controller, chat: new LiveKitChatTransportCopy(room), captions: new LiveKitCaptionTransport(room), newest: undefined as string | undefined, oldest: undefined as string | undefined, sync: async () => {} };
-    session.current = s; setEvents([]); setLiveCaptions([]); setPersistenceMs(null); setHistoryError(""); setHasEarlier(false); retryChat.current = null;
+    chatPublishQueue.current = Promise.resolve();
+    session.current = s; setEvents([]); setPendingMessages([]); setProvisionalMessages([]); setLiveCaptions([]); setPersistenceMs(null); setHistoryError(""); setHasEarlier(false);
     let loading = false, again = false;
     s.sync = async () => {
       if (!s.alive) return;
@@ -35,7 +44,7 @@ export function useMeetingConversationCopy(room: Room, roomId: string) {
           const result = await conversationRequestCopy<ConversationPageCopy>(roomId, incremental ? `?after=${s.newest}` : "", undefined, controller.signal);
           if (!s.alive) return;
           if (!incremental) { setHasEarlier(result.hasMore); s.oldest = result.events[0]?.sequence; }
-          if (result.events.length) { s.newest = result.events.at(-1)!.sequence; setEvents(current => mergeConversationCopy(current, result.events)); }
+          if (result.events.length) { s.newest = result.events.at(-1)!.sequence; confirmEvents(result.events); }
           more = incremental && result.hasMore;
         }
         setHistoryError("");
@@ -46,7 +55,14 @@ export function useMeetingConversationCopy(room: Room, roomId: string) {
         if (again && s.alive) { again = false; void s.sync(); }
       }
     };
-    const unsubChat = s.chat.subscribe(() => { void s.sync(); });
+    const unsubChat = s.chat.subscribe((message) => {
+      setProvisionalMessages(current => {
+        const key = `${message.participantId}:${message.id}`;
+        if (current.some(item => `${item.participantId}:${item.id}` === key)) return current;
+        return [...current, { ...message, kind: "message", state: "provisional" }];
+      });
+      void s.sync();
+    });
     const unsubCaptions = s.captions.subscribe(caption => {
       // LiveKit has already validated the packet and authenticated its sender.
       // Render it immediately; the database event will replace this optimistic copy.
@@ -58,7 +74,7 @@ export function useMeetingConversationCopy(room: Room, roomId: string) {
     const timer = window.setInterval(() => { if (room.state === ConnectionState.Connected) void s.sync(); }, 5000);
     void s.sync();
     return () => { s.alive = false; controller.abort(); window.clearInterval(timer); room.off(RoomEvent.Reconnected, reconnect); unsubChat(); unsubCaptions(); s.chat.dispose(); s.captions.dispose(); if (session.current === s) session.current = null; };
-  }, [room, roomId]);
+  }, [confirmEvents, room, roomId]);
 
   const persist = useCallback(async (input: { id: string; kind: "message" | "sign"; text: string }, current: () => boolean = () => true) => {
     const s = session.current;
@@ -68,7 +84,7 @@ export function useMeetingConversationCopy(room: Room, roomId: string) {
     for (let attempt = 0; attempt < 3 && s.alive && current(); attempt++) {
       try {
         const result = await conversationRequestCopy<{ event: ConversationEventCopy }>(roomId, "", input, s.controller.signal);
-        if (s.alive) setEvents(existing => mergeConversationCopy(existing, [result.event]));
+        if (s.alive) confirmEvents([result.event]);
         return { event: result.event, s };
       } catch (e) {
         failure = e;
@@ -77,23 +93,44 @@ export function useMeetingConversationCopy(room: Room, roomId: string) {
       }
     }
     throw failure instanceof Error ? failure : new Error("Conversation was not saved. Please retry.");
-  }, [room, roomId]);
+  }, [confirmEvents, room, roomId]);
 
-  const send = useCallback(async (text: string) => {
-    if (pending) throw new Error("A message is already being saved.");
-    setPending(true); setError("");
+  const send = useCallback(async (text: string, retryId?: string) => {
     const normalized = text.trim().normalize("NFC");
-    const draft = retryChat.current?.text === normalized ? retryChat.current : { id: crypto.randomUUID(), text: normalized };
-    retryChat.current = draft;
+    if (!normalized) throw new Error("Enter a message of 1–2,000 characters.");
+    const draft = { id: retryId ?? crypto.randomUUID(), text: normalized };
+    const pendingMessage: ConversationTransientMessageCopy = {
+      id: draft.id,
+      participantId: room.localParticipant.identity,
+      participantName: room.localParticipant.name?.trim() || "You",
+      text: normalized,
+      timestamp: Date.now(),
+      kind: "message",
+      state: "sending",
+    };
+    setPendingMessages(current => [...current.filter(item => item.id !== draft.id), pendingMessage]);
+    setError("");
     try {
       const { event, s } = await persist({ ...draft, kind: "message" });
-      retryChat.current = null;
+      setPendingMessages(current => current.filter(item => item.id !== draft.id));
       if (!s.alive) return;
-      try { await s.chat.publish(event.text, { id: event.id, timestamp: event.timestamp }); }
+      const publish = chatPublishQueue.current.then(() => s.chat.publish(event.text, { id: event.id, timestamp: event.timestamp }));
+      chatPublishQueue.current = publish.catch(() => undefined);
+      try { await publish; }
       catch { if (s.alive) setHistoryError("Message saved. Live delivery is reconnecting; meeting history will synchronize."); }
-    } catch (e) { setError(e instanceof Error ? e.message : "Message was not saved. Please retry."); throw e; }
-    finally { setPending(false); }
-  }, [pending, persist]);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Message was not saved. Please retry.";
+      setPendingMessages(current => current.map(item => item.id === draft.id ? { ...item, state: "failed" } : item));
+      setError(message);
+      throw e;
+    }
+  }, [persist, room]);
+
+  const retryChat = useCallback((id: string) => {
+    const failed = pendingMessages.find(item => item.id === id && item.state === "failed");
+    if (!failed) return Promise.reject(new Error("This message is no longer available to retry."));
+    return send(failed.text, failed.id);
+  }, [pendingMessages, send]);
 
   const publish = useCallback(async (caption: CaptionSubmission, current: () => boolean = () => true) => {
     const s = session.current;
@@ -119,11 +156,13 @@ export function useMeetingConversationCopy(room: Room, roomId: string) {
     try {
       const page = await conversationRequestCopy<ConversationPageCopy>(roomId, `?before=${s.oldest}`, undefined, s.controller.signal);
       if (!s.alive) return;
-      if (page.events.length) { s.oldest = page.events[0].sequence; setEvents(existing => mergeConversationCopy(existing, page.events)); }
+      if (page.events.length) { s.oldest = page.events[0].sequence; confirmEvents(page.events); }
       setHasEarlier(page.hasMore); setHistoryError("");
     } catch (e) { if (s.alive) setHistoryError(e instanceof Error ? e.message : "Earlier history could not load."); }
-  }, [roomId]);
+  }, [confirmEvents, roomId]);
   const projection = useMemo(() => projectConversationCopy(events), [events]);
+  const messages = useMemo<ConversationDisplayMessageCopy[]>(() => mergeConversationMessagesCopy(events, pendingMessages, provisionalMessages), [events, pendingMessages, provisionalMessages]);
   const captions = useMemo(() => mergeLiveCaptions(projection.captions, liveCaptions, CAPTION_HISTORY_LIMIT), [projection.captions, liveCaptions]);
-  return { ...projection, captions, persistenceMs, send, publish, pending, error, historyError, retryHistory: () => session.current?.sync(), loadEarlier, hasEarlier: hasEarlier && events.length < CONVERSATION_VIEW_LIMIT };
+  const chatPending = pendingMessages.some(message => message.state === "sending");
+  return { ...projection, messages, captions, persistenceMs, send, publish, pending: chatPending, error, historyError, retryHistory: () => session.current?.sync(), retryChat, loadEarlier, hasEarlier: hasEarlier && events.length < CONVERSATION_VIEW_LIMIT };
 }
