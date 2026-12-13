@@ -88,9 +88,7 @@ export default function ConnectedMeetingCopy({
       camera: p.isCameraEnabled,
     }));
   const experiment = localMeetingExperiment();
-  const [mode, setMode] = useState<RecognitionMode>(() =>
-    experiment ? "phrase" : "static",
-  );
+  const [mode, setMode] = useState<RecognitionMode>("phrase");
   const [activation, setActivation] = useState<{
     track: LocalVideoTrack;
     media: MediaStreamTrack;
@@ -141,15 +139,15 @@ export default function ConnectedMeetingCopy({
   });
   const phrases = useMeetingPhrases(
     automatic ? track : undefined,
-    connected && automatic && experiment,
+    connected && automatic,
     publish,
     {
-      enabled: enabled && automatic && experiment,
+      enabled: enabled && automatic,
       owner,
       onUnavailable: disableSign,
     },
   );
-  const usable = automatic ? experiment && phrases.usable : composer.usable;
+  const usable = automatic ? phrases.usable : composer.usable;
   function changeMode(next: RecognitionMode) {
     disableSign();
     setMode(next);
@@ -369,14 +367,8 @@ export default function ConnectedMeetingCopy({
       </main>
       <MeetingSidebarCopy
         phraseControls={
-          process.env.NODE_ENV === "development" ? (
             <div>
-              {!experiment && (
-                <p role="status" className="p-3 text-sm">
-                  Static Alphabet selected. Automatic phrases are unavailable on
-                  this server; static alphabet composition remains available.
-                </p>
-              )}
+              {process.env.NODE_ENV === "development" && (
               <details
                 className="hidden p-3 text-sm"
                 data-testid="meeting-research-controls"
@@ -504,6 +496,7 @@ export default function ConnectedMeetingCopy({
                   </>
                 )}
               </details>
+              )}
               {automatic ? (
                 <section
                   className="space-y-3 p-4"
@@ -531,7 +524,6 @@ export default function ConnectedMeetingCopy({
                 />
               )}
             </div>
-          ) : undefined
         }
         historyError={conversation.historyError}
         onRetryHistory={() => void conversation.retryHistory()}

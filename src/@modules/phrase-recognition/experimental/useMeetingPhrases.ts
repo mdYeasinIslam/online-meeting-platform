@@ -40,11 +40,10 @@ export function useMeetingPhrases(track: LocalVideoTrack | undefined, connected:
     setEngine(next);
   }, []);
 
-  // Prefer the exported Colab LSTM in local development. If its static files are
-  // absent, retain the existing approved local DTW experience with an explicit
-  // fallback version in diagnostics.
+  // The exported Colab LSTM is public and is loaded for every connected meeting.
+  // The private DTW model remains a localhost-only development fallback.
   useEffect(() => {
-    if (!localExperiment || !connected) return;
+    if (!connected) return;
     let cancelled = false;
     const startedAt = performance.now();
     setModelLoad({ ...initialLoad, phase: "loading", message: "Loading colab-v2-lstm…" });
@@ -56,6 +55,10 @@ export function useMeetingPhrases(track: LocalVideoTrack | undefined, connected:
         setModelLoad({ phase: "ready", message: "colab-v2-lstm ready", version: next.name, timings: { fetchMs: performance.now() - startedAt, integrityMs: 0, validationMs: 0, totalMs: performance.now() - startedAt } });
       } catch (primaryError) {
         if (cancelled) return;
+        if (!localExperiment) {
+          setModelLoad({ ...initialLoad, phase: "error", message: `colab-v2-lstm unavailable: ${primaryError instanceof Error ? primaryError.message : "load failed"}` });
+          return;
+        }
         try {
           await automaticPhraseModel.prepare();
           const template = cachedMeetingModel();
