@@ -544,6 +544,7 @@ export default function ConnectedMeetingCopy({
         chatError={chatError}
         chatPending={chatPending}
         onSendChat={sendChat}
+        onRetryChat={(id) => conversation.retryChat(id)}
         open={sidebarOpen}
         onOpen={() => setSidebarOpen(true)}
         onClose={() => setSidebarOpen(false)}

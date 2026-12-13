@@ -2,7 +2,6 @@
 import { useState, type FormEvent } from "react";
 import { api } from "@/src/@libs/api/client";
 import { useAuth } from "@/src/@modules/auth/context/AuthProvider";
-import Link from "next/link";
 import Pagination, { LoadState } from "../shared/Pagination";
 import {
   attendanceLabel,
@@ -18,6 +17,7 @@ import CreateMeetingForm from "../../meeting/components/CreateMeetingForm";
 import JoinMeetingForm from "../../meeting/components/JoinMeetingForm";
 import JoinMeetingFormCopy from "../../meeting/components/updated/JoinMeetingFormCopy";
 import ProfileSection from "./ProfileSection";
+import RecordingsLibrary from "./RecordingsLibrary";
 import { useRouter } from "next/navigation";
 
 type Section =
@@ -56,19 +56,13 @@ function SectionContent({ section }: { section: Section }) {
         ? ({ type: "hosted" } as Record<string, string>)
         : {},
   });
-  const paginated =
-    section === "meetings" ||
-    section === "participants" ||
-    section === "recordings";
+  const paginated = section === "meetings" || section === "participants";
   const path =
-    section === "profile"
+    section === "profile" || section === "recordings"
       ? null
       : section === "overview"
         ? "/dashboard/overview"
-        : pagePath(
-            section === "recordings" ? "/recordings" : `/dashboard/${section}`,
-            query,
-          );
+        : pagePath(`/dashboard/${section}`, query);
   const { data, error, loading, reload } = useDashboardData<DashboardData>(
     path,
     api,
@@ -117,14 +111,7 @@ function SectionContent({ section }: { section: Section }) {
       <h1 className="text-xl md:text-3xl font-bold">
         {section[0].toUpperCase() + section.slice(1)}
       </h1>
-      {section === "recordings" && (
-        <Link
-          className="my-4 inline-block rounded border border-[var(--color-dashboard-border)] px-3 py-2 hover:cursor-not-allowed"
-          href="/dashboard/recordings"
-        >
-          Manage playback, downloads and deletion
-        </Link>
-      )}
+      {section === "recordings" && <RecordingsLibrary />}
       {section === "meetings" && (
         <select
           aria-label="Meeting history type"

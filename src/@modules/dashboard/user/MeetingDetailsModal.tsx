@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
-import type { ReactNode } from "react";
+import { Component, useEffect, useState } from "react";
+import type { ErrorInfo, ReactNode } from "react";
 import { CalendarDays, Clock3, FileVideo, Users, X } from "lucide-react";
 import { api } from "@/src/@libs/api/client";
 import { useAuth } from "@/src/@modules/auth/context/AuthProvider";
@@ -45,6 +45,37 @@ type Details = Omit<PageMetadata, "total"> & { total: number } & {
     durationSeconds: number | null;
   } | null;
 };
+type DetailsResponse = Omit<Partial<Details>, "meeting"> & {
+  meeting?: Partial<Details["meeting"]> | null;
+};
+
+function normalizeDetails(value: DetailsResponse): Details | null {
+  if (!value || !value.meeting) return null;
+  const meeting = value.meeting;
+  return {
+    page: value.page ?? 1,
+    pageSize: value.pageSize ?? 8,
+    hasMore: value.hasMore ?? false,
+    total: value.total ?? 0,
+    participants: value.participants ?? [],
+    attendance: value.attendance ?? { state: "unavailable", coverage: "unknown" },
+    totalParticipants: value.totalParticipants ?? null,
+    participantSessions: value.participantSessions ?? null,
+    participantCounts: value.participantCounts ?? null,
+    recording: value.recording ?? null,
+    meeting: {
+      roomId: meeting.roomId ?? "",
+      title: meeting.title ?? "Meeting details",
+      hostUserId: meeting.hostUserId ?? "",
+      status: meeting.status ?? "ended",
+      createdAt: meeting.createdAt ?? "",
+      startedAt: meeting.startedAt ?? null,
+      endedAt: meeting.endedAt ?? null,
+      maxParticipants: meeting.maxParticipants ?? 0,
+      host: meeting.host ?? null,
+    },
+  };
+}
 
 function date(value: string | null | undefined) {
   if (!value) return "Unavailable";
@@ -84,11 +115,19 @@ export default function MeetingDetailsModal({
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const controller = new AbortController();
-    void api<Details>(
+    void api<DetailsResponse>(
       `/dashboard/meetings/${encodeURIComponent(roomId)}?page=${page}`,
       { signal: controller.signal },
     )
-      .then(setResult)
+      .then((value) => {
+        const normalized = normalizeDetails(value);
+        if (!normalized) {
+          setError("Unexpected response from the server.");
+          return;
+        }
+        setError("");
+        setResult(normalized);
+      })
       .catch((failure) => {
         if (!controller.signal.aborted)
           setError(
@@ -152,7 +191,8 @@ export default function MeetingDetailsModal({
             <X size={20} />
           </button>
         </div>
-        <div className="min-h-0 overflow-y-auto px-5 py-5 sm:px-7">
+        <MeetingDetailsErrorBoundary onClose={onClose}>
+          <div className="min-h-0 overflow-y-auto px-5 py-5 sm:px-7">
           {error ? (
             <div
               role="alert"
@@ -257,8 +297,7 @@ export default function MeetingDetailsModal({
               <div className="mt-5 flex items-center justify-between gap-3">
                 <h3 className="text-lg font-semibold">Participants</h3>
                 <span className="text-sm text-[var(--color-dashboard-text-secondary)]">
-                  {result.total == null ||
-                  result.attendance.state === "unavailable"
+                  {result.attendance.state === "unavailable"
                     ? "Attendance history unavailable"
                     : `${result.total} recorded sessions`}
                 </span>
@@ -368,14 +407,14 @@ export default function MeetingDetailsModal({
                   Recording
                 </div>
                 {result.recording ? (
-                  <p className="mt-2 text-sm text-[var(--color-dashboard-text-secondary)]">
+                  <p className="mt-2 text-sm text-(--color-dashboard-text-secondary)">
                     {result.recording.title} · {result.recording.status} ·
                     created {date(result.recording.createdAt)}
                     {user?.id === result.meeting.hostUserId &&
                     result.recording.status === "completed" ? (
                       <button
                         type="button"
-                        className="ml-3 text-[var(--color-dashboard-success)] underline cursor-pointer"
+                        className="ml-3 text-(--color-dashboard-success) underline cursor-pointer"
                         onClick={() =>
                           void api<{ url: string }>(
                             `/recordings/${result.recording?.id}/access`,
@@ -401,11 +440,46 @@ export default function MeetingDetailsModal({
               </div>
             </>
           )}
-        </div>
+          </div>
+        </MeetingDetailsErrorBoundary>
       </section>
     </div>
   );
 }
+
+class MeetingDetailsErrorBoundary extends Component<
+  { children: ReactNode; onClose: () => void },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("Meeting details render error", error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-0 overflow-y-auto px-5 py-5 sm:px-7" role="alert">
+          <p>Something went wrong while showing this meeting.</p>
+          <button
+            type="button"
+            onClick={this.props.onClose}
+            className="mt-4 rounded-lg border border-[var(--color-dashboard-border)] px-3 py-2 cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 function Stat({
   icon,
   label,
