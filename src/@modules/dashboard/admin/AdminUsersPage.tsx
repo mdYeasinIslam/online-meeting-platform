@@ -38,6 +38,7 @@ export default function AdminUsersPage() {
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState("");
   const [selected, setSelected] = useState<UserRow | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<UserRow | null>(null);
   const [details, setDetails] = useState<UserDetails | null>(null);
   const [confirm, setConfirm] = useState<"delete" | null>(null);
   const {
@@ -95,10 +96,10 @@ export default function AdminUsersPage() {
     }
   }
   async function remove() {
-    if (!selected) return;
-    setBusy(selected.id);
+    if (!deleteTarget) return;
+    setBusy(deleteTarget.id);
     try {
-      await adminApi(`/users/${selected.id}/delete`, {
+      await adminApi(`/users/${deleteTarget.id}/delete`, {
         method: "POST",
         body: "{}",
       });
@@ -106,12 +107,13 @@ export default function AdminUsersPage() {
         (previous) =>
           previous && {
             ...previous,
-            items: previous.items.filter((item) => item.id !== selected.id),
+            items: previous.items.filter((item) => item.id !== deleteTarget.id),
             total: Math.max(0, (previous.total ?? 1) - 1),
           },
       );
       toast.success("User deleted.");
       setConfirm(null);
+      setDeleteTarget(null);
       setSelected(null);
       if (query.page > 1 && data?.items.length === 1)
         setQuery((old) => ({ ...old, page: old.page - 1 }));
@@ -125,7 +127,7 @@ export default function AdminUsersPage() {
   return (
     <section>
       <h1 className="text-3xl font-bold">Users</h1>
-      <p className="mt-2 text-[var(--color-dashboard-text-secondary)]">
+      <p className="mt-2 text-(--color-dashboard-text-secondary)">
         Admin access is limited to allowlisted accounts.
       </p>
       <form
@@ -141,9 +143,9 @@ export default function AdminUsersPage() {
           maxLength={100}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          className="rounded border border-[var(--color-dashboard-border)] bg-[var(--color-dashboard-card)] p-2"
+          className="rounded border border-(--color-dashboard-border) bg-(--color-dashboard-card) p-2"
         />
-        <button className="cursor-pointer rounded border border-[var(--color-dashboard-border)] px-3 py-2">
+        <button className="cursor-pointer rounded border border-(--color-dashboard-border) px-3 py-2">
           Search
         </button>
         <select
@@ -152,7 +154,7 @@ export default function AdminUsersPage() {
           onChange={(event) =>
             setQuery((old) => withFilters(old, { role: event.target.value }))
           }
-          className="rounded border border-[var(--color-dashboard-border)] bg-[var(--color-dashboard-card)] p-2"
+          className="rounded border border-(--color-dashboard-border) bg-(--color-dashboard-card) p-2"
         >
           <option value="">All roles</option>
           <option value="user">User</option>
@@ -164,7 +166,7 @@ export default function AdminUsersPage() {
           onChange={(event) =>
             setQuery((old) => withFilters(old, { status: event.target.value }))
           }
-          className="rounded border border-[var(--color-dashboard-border)] bg-[var(--color-dashboard-card)] p-2"
+          className="rounded border border-(--color-dashboard-border) bg-(--color-dashboard-card) p-2"
         >
           <option value="">All statuses</option>
           <option value="active">Active</option>
@@ -181,11 +183,11 @@ export default function AdminUsersPage() {
         {data?.items.map((user) => (
           <article
             key={user.id}
-            className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--color-dashboard-border)] p-4"
+            className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-(--color-dashboard-border) p-4"
           >
             <div>
               <p className="font-semibold">{user.displayName}</p>
-              <p className="text-sm text-[var(--color-dashboard-text-secondary)]">
+              <p className="text-sm text-(--color-dashboard-text-secondary)">
                 {user.email} · {new Date(user.createdAt).toLocaleDateString()} ·{" "}
                 {user.status}
               </p>
@@ -194,7 +196,7 @@ export default function AdminUsersPage() {
               <button
                 type="button"
                 onClick={() => setSelected(user)}
-                className="cursor-pointer rounded border border-[var(--color-dashboard-border)] px-3 py-2"
+                className="cursor-pointer rounded border border-(--color-dashboard-border) px-3 py-2"
               >
                 Details
               </button>
@@ -205,7 +207,7 @@ export default function AdminUsersPage() {
                 onChange={(event) =>
                   void change(user.id, "role", event.target.value)
                 }
-                className="rounded border border-[var(--color-dashboard-border)] bg-[var(--color-dashboard-card)] p-2 disabled:opacity-50"
+                className="rounded border border-(--color-dashboard-border) bg-(--color-dashboard-card) p-2 disabled:opacity-50"
               >
                 <option value="user">User</option>
                 <option value="admin">Admin</option>
@@ -225,8 +227,9 @@ export default function AdminUsersPage() {
               <button
                 type="button"
                 disabled={busy !== "" && busy !== user.id}
-                onClick={() => {
-                  setSelected(user);
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setDeleteTarget(user);
                   setConfirm("delete");
                 }}
                 className="cursor-pointer rounded border border-red-800 px-3 py-2 text-red-200 disabled:cursor-not-allowed disabled:opacity-50"
@@ -260,7 +263,7 @@ export default function AdminUsersPage() {
                 <b>Role:</b> {details.user.role}
               </p>
               <p>
-                <b>Status:</b> {details.user.status}
+                <b>Statusasdfs:</b> {details.user.status}
               </p>
               <p>
                 <b>Joined:</b>{" "}
@@ -269,7 +272,7 @@ export default function AdminUsersPage() {
             </div>
             <div>
               <h3 className="font-semibold">Hosted meetings</h3>
-              <ul className="mt-2 space-y-1 text-[var(--color-dashboard-text-secondary)]">
+              <ul className="mt-2 space-y-1 text-(--color-dashboard-text-secondary)">
                 {details.hostedMeetings.map((meeting) => (
                   <li key={meeting.roomId}>
                     {meeting.title} · {meeting.status} ·{" "}
@@ -323,7 +326,11 @@ export default function AdminUsersPage() {
               <button
                 type="button"
                 disabled={!!busy}
-                onClick={() => setConfirm("delete")}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setDeleteTarget(selected);
+                  setConfirm("delete");
+                }}
                 className="cursor-pointer rounded border border-red-800 px-3 py-2 text-red-200 disabled:opacity-50"
               >
                 Delete user
@@ -337,14 +344,17 @@ export default function AdminUsersPage() {
         title="Delete user?"
         message={
           <>
-            This permanently deletes <b>{selected?.displayName}</b> and cannot
+            This permanently deletes <b>{deleteTarget?.displayName}</b> and cannot
             be undone.
           </>
         }
         confirmLabel="Delete"
         danger
-        busy={busy === selected?.id}
-        onClose={() => setConfirm(null)}
+        busy={busy === deleteTarget?.id}
+        onClose={() => {
+          setConfirm(null);
+          setDeleteTarget(null);
+        }}
         onConfirm={() => void remove()}
       />
     </section>

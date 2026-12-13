@@ -57,9 +57,9 @@ export function ConfirmModal({
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !busy) onClose();
       }}
-      className="w-full max-w-md rounded-2xl border border-[var(--color-dashboard-border)] bg-[var(--color-dashboard-card)] p-0 text-[var(--color-dashboard-text-primary)] shadow-2xl backdrop:bg-black/70"
+      className="relative top-1/3 md:left-1/5 lg:left-1/3 w-full max-w-md rounded-2xl border border-(--color-dashboard-border) bg-(--color-dashboard-card) p-0 text-(--color-dashboard-text-primary) shadow-2xl backdrop:bg-black/70"
     >
-      <div className="p-6">
+      <div className="p-6" onMouseDown={(event) => event.stopPropagation()}>
         <div className="flex items-start justify-between gap-4">
           <h2 className="text-xl font-semibold">{title}</h2>
           <button
@@ -67,12 +67,12 @@ export function ConfirmModal({
             aria-label="Close"
             disabled={busy}
             onClick={onClose}
-            className="cursor-pointer rounded-lg p-2 hover:bg-[var(--color-dashboard-input)] disabled:cursor-not-allowed"
+            className="cursor-pointer rounded-lg p-2 hover:bg-(--color-dashboard-input) disabled:cursor-not-allowed"
           >
             <X size={19} />
           </button>
         </div>
-        <div className="mt-4 text-sm text-[var(--color-dashboard-text-secondary)]">
+        <div className="mt-4 text-sm text-(--color-dashboard-text-secondary)">
           {message}
         </div>
         <div className="mt-6 flex justify-end gap-3">
@@ -80,7 +80,7 @@ export function ConfirmModal({
             type="button"
             disabled={busy}
             onClick={onClose}
-            className="cursor-pointer rounded-lg border border-[var(--color-dashboard-border)] px-4 py-2 hover:bg-[var(--color-dashboard-input)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="cursor-pointer rounded-lg border border-(--color-dashboard-border) px-4 py-2 hover:bg-(--color-dashboard-input) disabled:cursor-not-allowed disabled:opacity-50"
           >
             Cancel
           </button>
@@ -88,7 +88,7 @@ export function ConfirmModal({
             type="button"
             disabled={busy}
             onClick={onConfirm}
-            className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2 font-medium text-white disabled:cursor-not-allowed disabled:opacity-50 ${danger ? "bg-red-700 hover:bg-red-600" : "bg-[var(--color-primary-500)] hover:bg-[var(--color-primary-400)]"}`}
+            className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2 font-medium text-white disabled:cursor-not-allowed disabled:opacity-50 ${danger ? "bg-red-700 hover:bg-red-600" : "bg-(--color-primary-500) hover:bg-(--color-primary-400)"}`}
           >
             {busy && (
               <span
@@ -119,14 +119,17 @@ export function DetailsModal({
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      className="relative lg:left-1/7 xl:left-1/4! top-1/6 max-h-[90vh] w-full max-w-full lg:max-w-3xl overflow-hidden rounded-2xl border border-(--color-dashboard-border) bg-[var(--color-dashboard-card)] p-0 text-[var(--color-dashboard-text-primary)] shadow-2xl backdrop:bg-black/70"
+      className="relative lg:left-1/7 xl:left-1/4! top-1/6 max-h-[90vh] w-full max-w-full lg:max-w-3xl overflow-hidden rounded-2xl border border-(--color-dashboard-border) bg-(--color-dashboard-card) p-0 text-(--color-dashboard-text-primary) shadow-2xl backdrop:bg-black/70"
     >
-      <div className="flex max-h-[90vh] flex-col">
-        <header className="flex items-start justify-between gap-4 border-b border-[var(--color-dashboard-divider)] p-5">
+      <div
+        className="flex max-h-[90vh] flex-col"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <header className="flex items-start justify-between gap-4 border-b border-(--color-dashboard-divider) p-5">
           <div>
             <h2 className="text-xl font-semibold">{title}</h2>
             {subtitle && (
-              <p className="mt-1 text-sm text-[var(--color-dashboard-text-secondary)]">
+              <p className="mt-1 text-sm text-(--color-dashboard-text-secondary)">
                 {subtitle}
               </p>
             )}
@@ -135,14 +138,14 @@ export function DetailsModal({
             type="button"
             aria-label="Close"
             onClick={onClose}
-            className="cursor-pointer rounded-lg p-2 hover:bg-[var(--color-dashboard-input)]"
+            className="cursor-pointer rounded-lg p-2 hover:bg-(--color-dashboard-input)"
           >
             <X size={19} />
           </button>
         </header>
         <div className="min-h-0 overflow-y-auto p-5">{children}</div>
         {footer && (
-          <footer className="border-t border-[var(--color-dashboard-divider)] p-5">
+          <footer className="border-t border-(--color-dashboard-divider) p-5">
             {footer}
           </footer>
         )}
