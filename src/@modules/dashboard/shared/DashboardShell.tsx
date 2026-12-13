@@ -207,7 +207,7 @@ export default function DashboardShell({
               </span>
               {title}
             </Link>
-            <span className="mt-2 hidden text-xs uppercase tracking-[0.18em] text-(--color-dashboard-text-muted) lg:block">
+            <span className="mt-2 hidden text-xs uppercase tracking-[0.18em] text-(--color-dashboard-text) lg:block">
               {admin ? "Administration" : "Let's Talk"}
             </span>
           </div>
