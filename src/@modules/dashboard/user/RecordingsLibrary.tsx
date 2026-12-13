@@ -36,31 +36,41 @@ export default function RecordingsLibrary() {
   const [deleteError, setDeleteError] = useState("");
   const deleteDialog = useRef<HTMLDialogElement>(null);
   const deleteButtons = useRef(new Map<string, HTMLButtonElement>());
+  const playDialog = useRef<HTMLDialogElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const watchButtons = useRef(new Map<string, HTMLButtonElement>());
   const inFlight = useRef(false);
   const mounted = useRef(true);
 
-  const loadRecordings = useCallback(async (targetPage: number, quiet = false) => {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    if (!quiet) setLoading(true);
-    try {
-      const result = await api<RecordingPage>(`/recordings?page=${targetPage}`);
-      if (!mounted.current) return;
-      setRecordings(result.recordings);
-      setMetadata(result);
-      setLoadError("");
-      setLoaded(true);
-    } catch (failure) {
-      if (!mounted.current) return;
-      setLoadError(
-        failure instanceof Error ? failure.message : "Unable to load recordings.",
-      );
-      setLoaded(true);
-    } finally {
-      inFlight.current = false;
-      if (mounted.current) setLoading(false);
-    }
-  }, []);
+  const loadRecordings = useCallback(
+    async (targetPage: number, quiet = false) => {
+      if (inFlight.current) return;
+      inFlight.current = true;
+      if (!quiet) setLoading(true);
+      try {
+        const result = await api<RecordingPage>(
+          `/recordings?page=${targetPage}`,
+        );
+        if (!mounted.current) return;
+        setRecordings(result.recordings);
+        setMetadata(result);
+        setLoadError("");
+        setLoaded(true);
+      } catch (failure) {
+        if (!mounted.current) return;
+        setLoadError(
+          failure instanceof Error
+            ? failure.message
+            : "Unable to load recordings.",
+        );
+        setLoaded(true);
+      } finally {
+        inFlight.current = false;
+        if (mounted.current) setLoading(false);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     mounted.current = true;
@@ -97,14 +107,29 @@ export default function RecordingsLibrary() {
     deleteDialog.current?.showModal();
   }
 
+  function closePlayer() {
+    const id = playing?.id;
+    video.current?.pause();
+    video.current?.removeAttribute("src");
+    video.current?.load();
+    playDialog.current?.close();
+    setPlaying(null);
+    setExpiredId(null);
+    if (id) window.setTimeout(() => watchButtons.current.get(id)?.focus(), 0);
+  }
+
   useEffect(() => {
-    if (!deleteTarget) return;
+    if (playing && !playDialog.current?.open) playDialog.current?.showModal();
+  }, [playing]);
+
+  useEffect(() => {
+    if (!deleteTarget && !playing) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = previous;
     };
-  }, [deleteTarget]);
+  }, [deleteTarget, playing]);
 
   async function confirmDelete() {
     const recording = deleteTarget;
@@ -116,19 +141,35 @@ export default function RecordingsLibrary() {
         method: "POST",
         body: {},
       });
-      if (playing?.id === recording.id) setPlaying(null);
-      setExpiredId((current) => current === recording.id ? null : current);
+      if (playing?.id === recording.id) {
+        video.current?.pause();
+        video.current?.removeAttribute("src");
+        video.current?.load();
+        playDialog.current?.close();
+        setPlaying(null);
+      }
+      setExpiredId((current) => (current === recording.id ? null : current));
       deleteDialog.current?.close();
       setDeleteTarget(null);
-      if (recordings.length === 1 && page > 1) setPage((current) => current - 1);
+      if (recordings.length === 1 && page > 1)
+        setPage((current) => current - 1);
       else {
-        setRecordings((current) => current.filter((item) => item.id !== recording.id));
+        setRecordings((current) =>
+          current.filter((item) => item.id !== recording.id),
+        );
         void loadRecordings(page, true);
       }
       toast.success("Recording deleted.");
-      window.setTimeout(() => deleteButtons.current.get(recording.id)?.focus(), 0);
+      window.setTimeout(
+        () => deleteButtons.current.get(recording.id)?.focus(),
+        0,
+      );
     } catch (failure) {
-      setDeleteError(failure instanceof Error ? failure.message : "Recording deletion failed.");
+      setDeleteError(
+        failure instanceof Error
+          ? failure.message
+          : "Recording deletion failed.",
+      );
     } finally {
       setBusyId(null);
     }
@@ -172,7 +213,10 @@ export default function RecordingsLibrary() {
       </h2>
 
       {loadError && (
-        <div role="alert" className="mt-4 rounded-lg border border-red-800 p-3 text-red-200">
+        <div
+          role="alert"
+          className="mt-4 rounded-lg border border-red-800 p-3 text-red-200"
+        >
           <p>{loadError}</p>
           <button
             type="button"
@@ -185,10 +229,14 @@ export default function RecordingsLibrary() {
       )}
 
       {!loaded && loading ? (
-        <p role="status" className="mt-5 text-(--color-dashboard-text-secondary)">
+        <p
+          role="status"
+          className="mt-5 text-(--color-dashboard-text-secondary)"
+        >
           <InlineLoading label="Loading recordings" />
         </p>
-      ) : loadError && recordings.length === 0 ? null : recordings.length === 0 ? (
+      ) : loadError && recordings.length === 0 ? null : recordings.length ===
+        0 ? (
         <p className="mt-5 text-(--color-dashboard-text-secondary)">
           No saved recordings.
         </p>
@@ -221,7 +269,9 @@ export default function RecordingsLibrary() {
                       </span>
                     </div>
                     <p className="text-sm text-(--color-dashboard-text-secondary)">
-                      {new Date(recording.startedAt ?? recording.createdAt).toLocaleString()}
+                      {new Date(
+                        recording.startedAt ?? recording.createdAt,
+                      ).toLocaleString()}
                       {" · "}
                       {recording.durationSeconds == null
                         ? "Duration unavailable"
@@ -232,6 +282,11 @@ export default function RecordingsLibrary() {
                     <button
                       type="button"
                       disabled={!completed || busyId === recording.id}
+                      ref={(button) => {
+                        if (button)
+                          watchButtons.current.set(recording.id, button);
+                        else watchButtons.current.delete(recording.id);
+                      }}
                       onClick={() => void recordingAction(recording, "watch")}
                       className="rounded-lg border border-(--color-dashboard-border) px-3 py-1.5 text-(--color-dashboard-text-soft) hover:border-(--color-primary-500) cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                     >
@@ -240,7 +295,9 @@ export default function RecordingsLibrary() {
                     <button
                       type="button"
                       disabled={!completed || busyId === recording.id}
-                      onClick={() => void recordingAction(recording, "download")}
+                      onClick={() =>
+                        void recordingAction(recording, "download")
+                      }
                       className="rounded-lg border border-(--color-dashboard-border) px-3 py-1.5 text-(--color-dashboard-text-soft) hover:border-(--color-primary-500) cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Download
@@ -249,7 +306,8 @@ export default function RecordingsLibrary() {
                       type="button"
                       disabled={busyId === recording.id || active}
                       ref={(button) => {
-                        if (button) deleteButtons.current.set(recording.id, button);
+                        if (button)
+                          deleteButtons.current.set(recording.id, button);
                         else deleteButtons.current.delete(recording.id);
                       }}
                       onClick={() => openDeleteDialog(recording)}
@@ -259,35 +317,6 @@ export default function RecordingsLibrary() {
                     </button>
                   </div>
                 </div>
-
-                {playing?.id === recording.id && (
-                  <video
-                    key={playing.url}
-                    controls
-                    playsInline
-                    preload="metadata"
-                    src={playing.url}
-                    onError={() => {
-                      setPlaying(null);
-                      setExpiredId(recording.id);
-                      toast.error("Playback link expired. Re-fetch a fresh link to watch.");
-                    }}
-                    className="mt-4 max-h-[60vh] w-full rounded-lg bg-black"
-                  />
-                )}
-                {expiredId === recording.id && (
-                  <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-amber-200">
-                    <span>Playback link expired.</span>
-                    <button
-                      type="button"
-                      disabled={busyId === recording.id}
-                      onClick={() => void recordingAction(recording, "watch")}
-                      className="underline cursor-pointer disabled:opacity-50"
-                    >
-                      Fetch a fresh link
-                    </button>
-                  </div>
-                )}
               </li>
             );
           })}
@@ -303,43 +332,172 @@ export default function RecordingsLibrary() {
           if (!busyId) closeDeleteDialog();
         }}
         onClick={(event) => {
-          if (event.target === event.currentTarget && !busyId) closeDeleteDialog();
+          if (event.target === event.currentTarget && !busyId)
+            closeDeleteDialog();
         }}
         className="m-auto w-full max-w-md rounded-2xl border border-(--color-primary-400)/40 bg-(--color-primary-900) p-5 text-white shadow-2xl backdrop:bg-black/70 sm:p-6"
       >
         <div className="flex items-start gap-3">
-          <span className="mt-0.5 rounded-full bg-red-700/20 p-2 text-red-400" aria-hidden="true">
+          <span
+            className="mt-0.5 rounded-full bg-red-700/20 p-2 text-red-400"
+            aria-hidden="true"
+          >
             <AlertTriangle size={20} />
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-3">
-              <h2 id="delete-recording-title" className="text-lg font-semibold">Delete recording?</h2>
-              <button type="button" aria-label="Close delete dialog" disabled={!!busyId} onClick={closeDeleteDialog} className="rounded p-1 text-slate-300 hover:bg-(--color-primary-800) cursor-pointer disabled:cursor-not-allowed disabled:opacity-50">
+              <h2 id="delete-recording-title" className="text-lg font-semibold">
+                Delete recording?
+              </h2>
+              <button
+                type="button"
+                aria-label="Close delete dialog"
+                disabled={!!busyId}
+                onClick={closeDeleteDialog}
+                className="rounded p-1 text-slate-300 hover:bg-(--color-primary-800) cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+              >
                 <X size={19} />
               </button>
             </div>
             <p className="mt-3 truncate font-medium">{deleteTarget?.title}</p>
             <p className="mt-1 text-sm text-slate-300">
-              {deleteTarget && new Date(deleteTarget.createdAt).toLocaleString()} {" · "}
-              {deleteTarget?.durationSeconds == null ? "Duration unavailable" : `${Math.floor(deleteTarget.durationSeconds / 60)}:${String(Math.floor(deleteTarget.durationSeconds % 60)).padStart(2, "0")}`}
+              {deleteTarget &&
+                new Date(deleteTarget.createdAt).toLocaleString()}{" "}
+              {" · "}
+              {deleteTarget?.durationSeconds == null
+                ? "Duration unavailable"
+                : `${Math.floor(deleteTarget.durationSeconds / 60)}:${String(Math.floor(deleteTarget.durationSeconds % 60)).padStart(2, "0")}`}
             </p>
-            <p id="delete-recording-description" className="mt-4 text-sm text-red-200">This permanently deletes the video and all stored versions. This cannot be undone.</p>
+            <p
+              id="delete-recording-description"
+              className="mt-4 text-sm text-red-200"
+            >
+              This permanently deletes the video and all stored versions. This
+              cannot be undone.
+            </p>
             {deleteError && (
-              <div role="alert" className="mt-4 rounded-lg border border-red-700/70 bg-red-950/30 p-3 text-sm text-red-200">
+              <div
+                role="alert"
+                className="mt-4 rounded-lg border border-red-700/70 bg-red-950/30 p-3 text-sm text-red-200"
+              >
                 <p>{deleteError}</p>
-                <button type="button" onClick={() => void confirmDelete()} className="mt-2 underline cursor-pointer disabled:cursor-not-allowed" disabled={!!busyId}>Retry</button>
+                <button
+                  type="button"
+                  onClick={() => void confirmDelete()}
+                  className="mt-2 underline cursor-pointer disabled:cursor-not-allowed"
+                  disabled={!!busyId}
+                >
+                  Retry
+                </button>
               </div>
             )}
             <div className="mt-6 flex justify-end gap-3">
-              <button type="button" disabled={!!busyId} onClick={closeDeleteDialog} className="rounded-lg border border-(--color-primary-400)/50 px-4 py-2 text-slate-200 hover:bg-(--color-primary-800) cursor-pointer disabled:cursor-not-allowed disabled:opacity-50">Cancel</button>
-              <button type="button" disabled={!!busyId} onClick={() => void confirmDelete()} className="flex items-center gap-2 rounded-lg bg-red-700 px-4 py-2 font-medium text-white hover:bg-red-600 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50">
-                {busyId === deleteTarget?.id && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
+              <button
+                type="button"
+                disabled={!!busyId}
+                onClick={closeDeleteDialog}
+                className="rounded-lg border border-(--color-primary-400)/50 px-4 py-2 text-slate-200 hover:bg-(--color-primary-800) cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!!busyId}
+                onClick={() => void confirmDelete()}
+                className="flex items-center gap-2 rounded-lg bg-red-700 px-4 py-2 font-medium text-white hover:bg-red-600 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {busyId === deleteTarget?.id && (
+                  <Loader2
+                    size={16}
+                    className="animate-spin"
+                    aria-hidden="true"
+                  />
+                )}
                 {busyId === deleteTarget?.id ? "Deleting…" : "Delete"}
               </button>
             </div>
           </div>
         </div>
       </dialog>
+      {playing && (
+        <dialog
+          ref={playDialog}
+          aria-labelledby="watch-recording-title"
+          onCancel={(event) => {
+            event.preventDefault();
+            closePlayer();
+          }}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) closePlayer();
+          }}
+          className="m-auto flex max-h-[80vh] w-full max-w-4xl flex-col rounded-2xl border border-(--color-primary-400)/40 bg-(--color-primary-900) p-4 text-white shadow-2xl backdrop:bg-black/70 sm:p-6"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h2
+                id="watch-recording-title"
+                className="truncate text-lg font-semibold"
+              >
+                {playing
+                  ? recordings.find((item) => item.id === playing.id)?.title
+                  : "Recording"}
+              </h2>
+              <p className="text-sm capitalize text-slate-300">
+                {playing
+                  ? recordings.find((item) => item.id === playing.id)?.status
+                  : ""}
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="Close video player"
+              onClick={closePlayer}
+              className="rounded p-2 text-slate-200 hover:bg-(--color-primary-800) cursor-pointer"
+            >
+              <X size={20} />
+            </button>
+          </div>
+          {playing && expiredId === playing.id ? (
+            <div
+              className="mt-5 rounded-lg border border-amber-700/60 bg-amber-950/30 p-4 text-amber-100"
+              role="alert"
+            >
+              <p>Playback link expired.</p>
+              <button
+                type="button"
+                disabled={busyId === playing.id}
+                onClick={() => {
+                  const target = recordings.find(
+                    (item) => item.id === playing.id,
+                  );
+                  if (target) void recordingAction(target, "watch");
+                }}
+                className="mt-3 rounded-lg border border-(--color-primary-400)/50 px-3 py-2 text-sm hover:bg-(--color-primary-800) cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {busyId === playing.id ? "Loading…" : "Get fresh link"}
+              </button>
+            </div>
+          ) : (
+            <video
+              ref={video}
+              key={playing?.url}
+              controls
+              autoPlay
+              playsInline
+              preload="metadata"
+              src={playing?.url}
+              onError={() => {
+                if (!playing) return;
+                setExpiredId(playing.id);
+                toast.error(
+                  "Playback link expired. Get a fresh link to watch.",
+                );
+              }}
+              className="mt-4 max-h-[calc(80vh-7rem)] w-full rounded-lg bg-black"
+            />
+          )}
+        </dialog>
+      )}
 
       {loaded && recordings.length > 0 && (
         <Pagination

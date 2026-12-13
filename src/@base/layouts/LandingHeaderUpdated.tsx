@@ -153,14 +153,14 @@ export default function LandingHeaderUpdated() {
                   role="menu"
                   className="absolute lg:w-40 left-0 pt- z-50 rounded-xl border border-slate-700 bg-(--color-primary-900) p-2 shadow-lg"
                 >
-                  <Link
+                  {/* <Link
                     href="/profile"
                     role="menuitem"
                     onClick={() => setIsProfileMenuOpen(false)}
                     className="block rounded-lg px-3 py-2 hover:bg-(--color-primary-800)"
                   >
                     Profile
-                  </Link>
+                  </Link> */}
                   <Link
                     href="/dashboard/overview"
                     role="menuitem"

@@ -33,9 +33,9 @@ const Footer = () => {
             <a href="/how-it-works" className="hover:text-white">
               How It Works
             </a>
-            <a href="#faq" className="hover:text-white">
+            {/* <a href="#faq" className="hover:text-white">
               FAQ
-            </a>
+            </a> */}
           </div>
         </div>
 
