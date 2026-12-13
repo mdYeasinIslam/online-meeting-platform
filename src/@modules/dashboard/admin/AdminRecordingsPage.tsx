@@ -1,25 +1,26 @@
 "use client";
 import { useState } from "react";
+import toast from "react-hot-toast";
 import { adminApi } from "./api";
 import Pagination, { LoadState } from "../shared/Pagination";
 import { type PageMetadata } from "../shared/pagination";
 import { useDashboardData } from "../shared/useDashboardData";
+import { ConfirmModal, DetailsModal } from "./AdminModals";
 
-type Recording = { id: string; roomId: string; title: string; status: string; sizeBytes: number | null };
+type Recording = { id: string; roomId: string; title: string; status: string; sizeBytes: number | null; startedAt?: string | null; durationSeconds?: number | null };
+type PageData = PageMetadata & { items: Recording[] };
 export default function AdminRecordingsPage() {
   const [page, setPage] = useState(1);
-  const [error, setError] = useState("");
-  const { data, loading, error: loadError, reload } = useDashboardData<PageMetadata & { items: Recording[] }>(`/recordings?page=${page}`, adminApi);
-  async function remove(r: Recording) {
-    if (!window.confirm(`Permanently delete “${r.title}” from private storage?`)) return;
-    setError("");
-    try { await adminApi(`/recordings/${r.id}/delete`, { method: "POST", body: "{}" }); reload(); }
-    catch (e) { setError(e instanceof Error ? e.message : "Deletion failed"); }
-  }
-  return <section><h1 className="text-3xl font-bold">Recordings</h1><p className="mt-2 text-[var(--color-dashboard-text-secondary)]">Stored videos stay private; deletion is audited.</p>
-    {error && <p role="alert" className="mt-4 text-red-300">{error}</p>}
-    <LoadState loading={loading} error={loadError} empty={!data?.items.length} reload={reload}/>
-    <div className="mt-6 space-y-3">{data?.items.map(r => <article key={r.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--color-dashboard-border)] p-4"><div><p className="font-semibold">{r.title}</p><p className="text-sm text-[var(--color-dashboard-text-secondary)]">{r.roomId} · {r.status} · {r.sizeBytes == null ? "Size unavailable" : `${(r.sizeBytes / 1024 / 1024).toFixed(1)} MB`}</p></div><button disabled={r.status === "recording" || r.status === "processing" || r.status === "starting"} onClick={() => void remove(r)} className="rounded border border-red-800 px-3 py-2 text-red-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40">Delete</button></article>)}</div>
-    <Pagination page={page} metadata={data} loading={loading} onPage={setPage}/>
+  const [busy, setBusy] = useState("");
+  const [selected, setSelected] = useState<Recording | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const [url, setUrl] = useState("");
+  const [videoError, setVideoError] = useState("");
+  const { data, loading, error: loadError, reload, mutate } = useDashboardData<PageData>(`/recordings?page=${page}`, adminApi);
+  async function access(recording: Recording, download: boolean) { setBusy(`${download ? "download" : "watch"}:${recording.id}`); try { const value = await adminApi<{ url: string }>(`/recordings/${recording.id}/access`, { method: "POST", body: JSON.stringify({ download }) }); if (download) window.open(value.url, "_blank", "noopener,noreferrer"); else { setSelected(recording); setUrl(value.url); setVideoError(""); } } catch (error) { toast.error(error instanceof Error ? error.message : "Unable to access recording."); } finally { setBusy(""); } }
+  async function remove() { if (!selected) return; setBusy(`delete:${selected.id}`); try { await adminApi(`/recordings/${selected.id}/delete`, { method: "POST", body: "{}" }); mutate((previous) => previous && { ...previous, items: previous.items.filter((item) => item.id !== selected.id), total: Math.max(0, (previous.total ?? 1) - 1) }); toast.success("Recording deleted."); setConfirm(false); setSelected(null); if (page > 1 && data?.items.length === 1) setPage((value) => value - 1); reload(); } catch (error) { toast.error(error instanceof Error ? error.message : "Deletion failed."); } finally { setBusy(""); } }
+  return <section><h1 className="text-3xl font-bold">Recordings</h1><p className="mt-2 text-[var(--color-dashboard-text-secondary)]">Stored videos stay private; deletion is audited.</p><LoadState loading={loading} error={loadError} empty={!data?.items.length} reload={reload}/><div className="mt-6 space-y-3">{data?.items.map((recording) => <article key={recording.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--color-dashboard-border)] p-4"><div><p className="font-semibold">{recording.title}</p><p className="text-sm text-[var(--color-dashboard-text-secondary)]">{recording.roomId} · {recording.status} · {recording.sizeBytes == null ? "Size unavailable" : `${(recording.sizeBytes / 1024 / 1024).toFixed(1)} MB`}</p></div><div className="flex flex-wrap gap-2"><button type="button" disabled={recording.status !== "completed" || (busy !== "" && !busy.endsWith(`:${recording.id}`))} onClick={() => void access(recording, false)} className="cursor-pointer rounded border border-[var(--color-dashboard-border)] px-3 py-2 disabled:cursor-not-allowed disabled:opacity-40">{busy === `watch:${recording.id}` ? "Opening…" : "Watch"}</button><button type="button" disabled={recording.status !== "completed" || (busy !== "" && !busy.endsWith(`:${recording.id}`))} onClick={() => void access(recording, true)} className="cursor-pointer rounded border border-[var(--color-dashboard-border)] px-3 py-2 disabled:cursor-not-allowed disabled:opacity-40">{busy === `download:${recording.id}` ? "Preparing…" : "Download"}</button><button type="button" disabled={recording.status === "recording" || recording.status === "processing" || recording.status === "starting" || (busy !== "" && busy !== `delete:${recording.id}`)} onClick={() => { setSelected(recording); setConfirm(true); }} className="cursor-pointer rounded border border-red-800 px-3 py-2 text-red-200 disabled:cursor-not-allowed disabled:opacity-40">Delete</button></div></article>)}</div><Pagination page={page} metadata={data} loading={loading} onPage={setPage}/>
+    <DetailsModal open={!!selected && !confirm && !!url} title={selected?.title ?? "Recording"} subtitle={selected?.status} onClose={() => { setUrl(""); setSelected(null); }}><video key={url} src={url} controls autoPlay playsInline className="max-h-[70vh] w-full rounded-lg bg-black" onError={() => setVideoError("This signed link expired or the video could not be loaded.")}/>{videoError && <div className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200" role="alert">{videoError}<button type="button" className="ml-3 cursor-pointer underline" onClick={() => selected && void access(selected, false)}>Get fresh link</button></div>}</DetailsModal>
+    <ConfirmModal open={confirm} title="Delete recording?" message={<>This permanently deletes <b>{selected?.title}</b> from private storage.</>} confirmLabel="Delete" danger busy={busy.startsWith("delete:")} onClose={() => setConfirm(false)} onConfirm={() => void remove()}/>
   </section>;
 }
