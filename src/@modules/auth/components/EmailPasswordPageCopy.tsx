@@ -77,7 +77,7 @@ export default function EmailPasswordPageCopy({
 
   const googleAuth = () => {
     window.location.href = `${API_BASE_URL}/auth/google?next=${encodeURIComponent(next)}`;
-    router.replace(next);
+    // router.replace(next);
   };
   const inputClasses =
     "mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 shadow-xs outline-none transition-colors focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:placeholder-slate-500 dark:focus:border-teal-500";

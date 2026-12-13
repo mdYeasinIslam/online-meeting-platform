@@ -153,6 +153,8 @@ import {
   LoaderCircle,
   Mic,
   MicOff,
+  MonitorOff,
+  MonitorUp,
   MoreVertical,
   PhoneOff,
   Video,
@@ -178,7 +180,7 @@ export default function MeetingControlsCopy({
   onCameraOff?: () => void;
   onCameraChanging?: (changing: boolean) => void;
 }) {
-  const { localParticipant, isMicrophoneEnabled, isCameraEnabled } =
+  const { localParticipant, isMicrophoneEnabled, isCameraEnabled, isScreenShareEnabled } =
     useLocalParticipant();
   const state = useConnectionState();
   const lock = useRef(false);
@@ -191,6 +193,8 @@ export default function MeetingControlsCopy({
   }, []);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const screenLock = useRef(false);
+  const [screenPending, setScreenPending] = useState(false);
   // small device-e controls panel open/close
   const [open, setOpen] = useState(false);
 
@@ -219,6 +223,31 @@ export default function MeetingControlsCopy({
       else
         for (const publication of localParticipant.trackPublications.values())
           publication.track?.stop();
+    }
+  }
+  const screenShareSupported = typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia;
+  async function toggleScreenShare() {
+    if (screenLock.current || !screenShareSupported || disabled) return;
+    screenLock.current = true;
+    setScreenPending(true);
+    setError("");
+    try {
+      if (isScreenShareEnabled) {
+        await localParticipant.setScreenShareEnabled(false);
+      } else {
+        try {
+          await localParticipant.setScreenShareEnabled(true, { audio: true });
+        } catch (failure) {
+          const name = failure instanceof DOMException ? failure.name : (failure as { name?: string })?.name;
+          if (name === "NotAllowedError" || name === "AbortError") return;
+          await localParticipant.setScreenShareEnabled(true, { audio: false });
+        }
+      }
+    } catch (failure) {
+      if (mounted.current) setError(`Screen sharing failed: ${failure instanceof Error ? failure.message : "Please try again."}`);
+    } finally {
+      screenLock.current = false;
+      if (mounted.current) setScreenPending(false);
     }
   }
   const disabled =
@@ -268,6 +297,17 @@ export default function MeetingControlsCopy({
             className={`flex h-12 w-12 items-center justify-center rounded-full transition-colors disabled:opacity-50 cursor-pointer ${isCameraEnabled ? "bg-[#3c4048] hover:bg-[#4a4e57]" : "bg-red-700 hover:bg-red-600"}`}
           >
             {isCameraEnabled ? <Video size={21} /> : <VideoOff size={21} />}
+          </button>
+          <button
+            type="button"
+            title={!screenShareSupported ? "Screen sharing is not supported in this browser" : isScreenShareEnabled ? "Stop presenting" : "Present your screen"}
+            aria-label={!screenShareSupported ? "Screen sharing is not supported in this browser" : isScreenShareEnabled ? "Stop presenting" : "Present your screen"}
+            disabled={disabled || screenPending || !screenShareSupported}
+            aria-pressed={isScreenShareEnabled}
+            onClick={() => void toggleScreenShare()}
+            className={`flex h-12 w-12 items-center justify-center rounded-full transition-colors disabled:opacity-50 cursor-pointer ${isScreenShareEnabled ? "bg-emerald-700 hover:bg-emerald-600" : "bg-[#3c4048] hover:bg-[#4a4e57]"}`}
+          >
+            {screenPending ? <LoaderCircle size={21} className="animate-spin" /> : isScreenShareEnabled ? <MonitorOff size={21} /> : <MonitorUp size={21} />}
           </button>
           {signControl}
           <div className="flex flex-col items-center gap-2 sm:flex-row sm:flex-nowrap sm:gap-3">

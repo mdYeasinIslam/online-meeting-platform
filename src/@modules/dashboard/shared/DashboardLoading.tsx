@@ -2,7 +2,11 @@
 
 import { BaseLoader } from "@/src/@base/components/BaseLoader";
 
-export function DashboardLoadingOverlay({ label = "Loading dashboard" }: { label?: string }) {
+export function DashboardLoadingOverlay({
+  label = "Loading dashboard",
+}: {
+  label?: string;
+}) {
   return (
     <div
       className="fixed inset-0 z-[100] grid place-items-center bg-black/50"
@@ -21,6 +25,7 @@ export function InlineLoading({ label = "Loading" }: { label?: string }) {
   return (
     <span className="inline-flex items-center gap-2 text-(--color-dashboard-text-secondary)">
       <BaseLoader color="var(--color-primary-500)" size={20} label={label} />
+
       <span>{label}…</span>
     </span>
   );
