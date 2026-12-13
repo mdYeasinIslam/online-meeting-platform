@@ -8,33 +8,16 @@ import JoinMeetingForm from "./JoinMeetingForm";
 import EndMeetingControl from "./EndMeetingControl";
 import CopyInviteButton from "./CopyInviteButton";
 import type { MeetingList } from "../types";
-import toast from "react-hot-toast";
 import { InlineLoading } from "@/src/@modules/dashboard/shared/DashboardLoading";
-import Pagination from "@/src/@modules/dashboard/shared/Pagination";
-import type { PageMetadata } from "@/src/@modules/dashboard/shared/pagination";
-import { Bell, CalendarDays, HelpCircle, Search, Video } from "lucide-react";
+import { Bell, CalendarDays, HelpCircle, Search } from "lucide-react";
 import JoinMeetingFormCopy from "./updated/JoinMeetingFormCopy";
-type RecordingItem = {
-  id: string;
-  title: string;
-  status: string;
-  createdAt: string;
-  startedAt: string | null;
-  durationSeconds: number | null;
-};
+import RecordingsLibrary from "@/src/@modules/dashboard/user/RecordingsLibrary";
 export default function Dashboard() {
   const { user } = useAuth();
   const [page, setPage] = useState(1);
   const [retry, setRetry] = useState(0);
   const [data, setData] = useState<MeetingList | null>(null);
   const [error, setError] = useState("");
-  const [recordings, setRecordings] = useState<RecordingItem[] | null>(null);
-  const [recordingPage, setRecordingPage] = useState(1);
-  const [recordingMetadata, setRecordingMetadata] = useState<PageMetadata>();
-  const [playing, setPlaying] = useState<{ id: string; url: string } | null>(
-    null,
-  );
-  const [recordingBusy, setRecordingBusy] = useState<string | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     void api<MeetingList>(`/meetings?page=${page}`, {
@@ -49,63 +32,6 @@ export default function Dashboard() {
       });
     return () => controller.abort();
   }, [page, retry]);
-  useEffect(() => {
-    const controller = new AbortController();
-    void api<{ recordings: RecordingItem[] } & PageMetadata>(
-      `/recordings?page=${recordingPage}`,
-      {
-        signal: controller.signal,
-      },
-    )
-      .then((result) => {
-        setRecordings(result.recordings);
-        setRecordingMetadata(result);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setRecordings([]);
-      });
-    return () => controller.abort();
-  }, [recordingPage, retry]);
-  async function recordingAction(
-    id: string,
-    action: "watch" | "download" | "delete",
-  ) {
-    if (recordingBusy) return;
-    if (
-      action === "delete" &&
-      !window.confirm(
-        "Permanently delete this recording and all stored versions?",
-      )
-    )
-      return;
-    setRecordingBusy(id);
-    try {
-      if (action === "delete") {
-        await api(`/recordings/${id}/delete`, { method: "POST", body: {} });
-        if (recordings?.length === 1 && recordingPage > 1) {
-          setRecordingPage((value) => value - 1);
-        } else {
-          setRecordings((rows) => (rows ?? []).filter((row) => row.id !== id));
-          setRetry((value) => value + 1);
-        }
-        if (playing?.id === id) setPlaying(null);
-        toast.success("Recording deleted.");
-      } else {
-        const result = await api<{ url: string }>(`/recordings/${id}/access`, {
-          method: "POST",
-          body: { download: action === "download" },
-        });
-        if (action === "watch") setPlaying({ id, url: result.url });
-        else window.open(result.url, "_blank", "noopener,noreferrer");
-      }
-    } catch (failure) {
-      toast.error(
-        failure instanceof Error ? failure.message : "Recording action failed.",
-      );
-    } finally {
-      setRecordingBusy(null);
-    }
-  }
   return (
     <section className="mx-auto min-h-full max-w-310 text-slate-100">
       <div className="-mx-5 -mt-5 mb-10 flex h-17.5 items-center justify-between border-b border-(--color-dashboard-divider) bg-(--color-dashboard-header) px-5 md:-mx-8 md:-mt-8 md:px-8">
@@ -173,118 +99,7 @@ export default function Dashboard() {
         </div>
       </section>
 
-      <section
-        id="recordings"
-        className="mb-8 scroll-mt-24 rounded-2xl border border-(--color-dashboard-border) bg-(--color-dashboard-card) p-6 sm:p-8"
-        aria-label="Recordings"
-      >
-        <div className="flex items-center gap-4">
-          <span className="flex size-12 items-center justify-center rounded-xl border border-(--color-dashboard-teal-secondary)/60 bg-(--color-primary-500)/10 text-(--color-dashboard-success)">
-            <Video size={22} />
-          </span>
-          <h2 className="text-2xl font-semibold text-(--color-dashboard-text-primary)">
-            Recordings
-          </h2>
-        </div>
-        {!recordings ? (
-          <p
-            role="status"
-            className="mt-6 text-(--color-dashboard-text-secondary)"
-          >
-            <InlineLoading label="Loading recordings" />
-          </p>
-        ) : recordings.length === 0 ? (
-          <p className="mt-6 text-(--color-dashboard-text-secondary)">
-            No saved recordings.
-          </p>
-        ) : (
-          <ul className="mt-6 space-y-3">
-            {recordings.map((item) => (
-              <li
-                key={item.id}
-                className="rounded-xl border border-(--color-dashboard-border) bg-(--color-dashboard-input) p-4"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="font-semibold text-(--color-dashboard-text-primary)">
-                      {item.title}
-                    </p>
-                    <p className="text-sm text-(--color-dashboard-text-secondary)">
-                      {new Date(
-                        item.startedAt ?? item.createdAt,
-                      ).toLocaleString()}{" "}
-                      ·{" "}
-                      {item.durationSeconds == null
-                        ? "Duration unavailable"
-                        : `${Math.floor(item.durationSeconds / 60)}:${String(Math.floor(item.durationSeconds % 60)).padStart(2, "0")}`}{" "}
-                      · {item.status}
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      disabled={
-                        recordingBusy === item.id || item.status !== "completed"
-                      }
-                      onClick={() => void recordingAction(item.id, "watch")}
-                      className="rounded-lg border border-(--color-dashboard-border) px-3 py-1.5 text-(--color-dashboard-text-soft) hover:border-(--color-primary-500) cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      Watch
-                    </button>
-                    <button
-                      disabled={
-                        recordingBusy === item.id || item.status !== "completed"
-                      }
-                      onClick={() => void recordingAction(item.id, "download")}
-                      className="rounded-lg border border-(--color-dashboard-border) px-3 py-1.5 text-(--color-dashboard-text-soft) hover:border-(--color-primary-500) cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      Download
-                    </button>
-                    <button
-                      disabled={
-                        recordingBusy === item.id ||
-                        item.status === "starting" ||
-                        item.status === "recording" ||
-                        item.status === "processing"
-                      }
-                      onClick={() => void recordingAction(item.id, "delete")}
-                      className="rounded-lg border border-red-700 px-3 py-1.5 text-red-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-                {playing?.id === item.id && (
-                  <video
-                    key={playing.url}
-                    controls
-                    playsInline
-                    preload="metadata"
-                    src={playing.url}
-                    onError={() => {
-                      setPlaying(null);
-                      toast.error(
-                        "Playback link expired. Select Watch to refresh it.",
-                      );
-                    }}
-                    className="mt-4 max-h-[60vh] w-full rounded-lg bg-black"
-                  />
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-        {recordings && recordings.length > 0 && (
-          <Pagination
-            page={recordingPage}
-            metadata={recordingMetadata}
-            loading={!recordings}
-            onPage={(nextPage) => {
-              setRecordings(null);
-              setRecordingPage(nextPage);
-            }}
-          />
-        )}
-      </section>
+      <RecordingsLibrary />
       <section
         className="rounded-2xl border border-(--color-dashboard-border) bg-(--color-dashboard-card) p-6 sm:p-8"
         aria-label="Meetings you host"
